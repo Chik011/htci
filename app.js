@@ -276,7 +276,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
           }
           const deviceName = firstDevice.name || "Perangkat Firebase";
-          monitoringDevices.innerHTML = `<article class="device"><h3></h3><div class="temp">SUHU<strong>${temperature ?? "-"}<small>°C</small></strong><b>Gas buang</b></div><div class="sensors"><div><span class="sensor-label">Partikel debu halus</span><strong>${pm25 ?? "-"} <small>µg/m³</small></strong></div><div><span class="sensor-label">Kadar gas metana</span><strong>${ch4 ?? "-"} <small>ppm</small></strong></div><strong>${mq135 ?? "-"} <small>V</small></strong></div><footer>Kualitas Gas <b>${gasQuality ?? "-"}/100</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, gasQuality ?? 0))}%"></i></div></footer></article>`;
+          monitoringDevices.innerHTML = `<article class="device"><h3></h3><div class="temp">SUHU<strong>${temperature ?? "-"}<small>°C</small></strong><b>Gas buang</b></div><div class="sensors"><div><span class="sensor-label">Partikel debu halus</span><strong>${pm25 ?? "-"} <small>µg/m³</small></strong></div><div><span class="sensor-label">Kadar gas metana</span><strong>${ch4 ?? "-"} <small>ppm</small></strong></div><footer>Kualitas Gas <b>${gasQuality ?? "-"}/100</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, gasQuality ?? 0))}%"></i></div></footer></article>`;
           const deviceCard = monitoringDevices.querySelector(".device");
           deviceCard.querySelector("h3").textContent = deviceName;
           deviceCard.dataset.name = deviceName;
