@@ -358,28 +358,37 @@ header b {
   margin: 25px 0 20px;
   border-bottom: 1px solid #edf0ed;
   padding-bottom: 17px;
-  font-size: 11px;
-  color: #909b96;
+  font-size: 16px;
+  color: #7d8b85;
 }
 .temp strong {
   display: inline-block;
-  font: 600 35px "Space Grotesk";
+  font: 700 46px "Space Grotesk";
   color: var(--ink);
-  margin: 6px 8px 0 0;
+  margin: 6px 12px 0 0;
+  vertical-align: middle;
+}
+.temp strong small {
+  font: 600 20px "DM Sans";
+  color: #7d8b85;
+  margin-left: 2px;
 }
 .temp b {
   color: var(--green);
-  font-size: 11px;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-block;
+  vertical-align: middle;
 }
 .sensors {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 .sensors > div {
   border-right: 1px solid #edf0ed;
-  color: #929d97;
-  font-size: 11px;
+  color: #7d8b85;
+  font-size: 16px;
 }
 .sensors > div:last-child {
   border: 0;
@@ -387,12 +396,18 @@ header b {
 }
 .sensors strong {
   display: block;
-  font: 600 14px "Space Grotesk";
+  font: 700 24px "Space Grotesk";
   color: var(--ink);
   margin: 7px 0;
 }
+.sensors strong small {
+  font: 600 15px "DM Sans";
+  color: #7d8b85;
+  margin-left: 2px;
+}
 .sensors mark {
   display: inline-block;
+  font-size: 12px;
 }
 .sensors .caution,
 .orange {
@@ -403,12 +418,15 @@ header b {
   border-top: 1px solid #edf0ed;
   margin-top: 19px;
   padding-top: 14px;
-  color: #929d97;
-  font-size: 11px;
+  color: #65766f;
+  font-size: 16px;
+  font-weight: 700;
 }
 .device footer b {
   float: right;
   color: var(--green);
+  font-size: 18px;
+  font-weight: 800;
 }
 .orange-bar {
   background: var(--orange) !important;
@@ -1063,21 +1081,24 @@ header b {
 .device .temp {
   margin-top: 28px;
   padding: 18px 0;
+  font-size: 16px;
 }
 .device .temp strong {
-  font-size: 43px;
+  font-size: 46px;
 }
 .sensors {
   gap: 20px;
 }
 .sensors > div {
   padding: 12px 0;
+  font-size: 16px;
 }
 .sensors strong {
-  font-size: 18px;
+  font-size: 24px;
 }
 .device footer {
   padding-top: 18px;
+  font-size: 16px;
 }
 .bar {
   height: 7px;
@@ -1873,23 +1894,103 @@ body {
   }
 }
 
-/* Sensor labels and device names stay legible at every screen size. */
+/* Sensor labels and device card typography stay legible and prominent at every screen size. */
 [hidden] { display: none !important; }
 .device h3, .device-list > div > b {
   font-weight: 800;
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   line-height: 1.4;
   color: var(--text, #172d27);
 }
-.sensors > div > span { font-weight: 700; }
+.device .temp {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted, #7c878b);
+}
+.device .temp .temp-label {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+  color: var(--muted, #7c878b);
+}
+.device .temp strong {
+  display: inline-block;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 4px 12px 0 0;
+  vertical-align: middle;
+  color: var(--ink);
+}
+.device .temp strong small {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--muted, #7c878b);
+  margin-left: 3px;
+}
+.device .temp b {
+  display: inline-block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green);
+  vertical-align: middle;
+}
+.sensors > div {
+  font-size: 16px;
+  color: var(--muted, #7c878b);
+}
+.sensors > div > span,
+.sensors .sensor-label {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  margin-bottom: 8px;
+  color: var(--ink);
+  opacity: 0.95;
+}
+.device .sensors strong,
+.sensors strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 6px 0;
+  color: var(--ink);
+  word-break: break-word;
+}
+.device .sensors strong small,
+.sensors strong small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted, #7c878b);
+  margin-left: 3px;
+}
+.device footer {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted, #7c878b);
+}
+.device footer b {
+  float: right;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--green);
+}
 .sensors .sensor-description {
   display: block;
   margin: 5px 0 10px;
-  font-size: .75rem;
+  font-size: .85rem;
   line-height: 1.5;
   color: inherit;
   opacity: .8;
 }
 .dark-theme .device h3, .dark-theme .device-list > div > b { color: #edf6f2; }
-
-.sensors .sensor-label { display: block; font-weight: 800; line-height: 1.5; margin-bottom: 10px; }
+.dark-theme .device .temp strong,
+.dark-theme .device .sensors strong,
+.dark-theme .sensors .sensor-label,
+.dark-theme .sensors > div > span {
+  color: #edf6f2;
+}
