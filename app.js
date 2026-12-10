@@ -1,910 +1,693 @@
 document.addEventListener("DOMContentLoaded", () => {
   const toast = document.getElementById("toast");
-  const authSwitch = document.querySelector(".auth-switch");
-  const introCopy = document.querySelector(".intro-copy");
-  const greeting = document.querySelector("[data-greeting]");
-  const viewport = document.querySelector('meta[name="viewport"]');
-  if (viewport)
-    viewport.setAttribute(
-      "content",
-      "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no",
-    );
-  const savedUsername = window.localStorage.getItem("htciUsername");
-  const currentPage = window.location.pathname.split("/").pop();
+  const showToast = (message) => {
+    if (!toast) { console.log(message); return; }
+    toast.textContent = message;
+    toast.classList.add("show");
+    window.setTimeout(() => toast.classList.remove("show"), 2600);
+  };
+  window.__htciToast = showToast;
+
+  const currentPage = window.location.pathname.split("/").pop() || "index.html";
   const protectedPages = ["dashboard.html", "devices.html", "profile.html"];
-  const displayUsername = savedUsername || "User";
-  const displayInitials = displayUsername.slice(0, 2).toUpperCase();
-  const firebaseDatabaseUrl =
-    "https://htci-2ab87-default-rtdb.asia-southeast1.firebasedatabase.app";
-  const monitoringFirebaseUrl = `${firebaseDatabaseUrl}/HTC_Incinerator/monitoring.json`;
+  const savedUsername = window.localStorage.getItem("htciUsername") || "";
+  const savedTheme = window.localStorage.getItem("htciTheme") || "light";
+  const savedLanguage = window.localStorage.getItem("htciLanguage") || "Bahasa Indonesia";
+
+  const applyTheme = (theme) => {
+    document.body.classList.toggle("dark-theme", theme === "dark");
+    window.localStorage.setItem("htciTheme", theme);
+    document.querySelectorAll("#themeToggle").forEach(btn => { btn.textContent = theme === "dark" ? "☀" : "◐"; btn.title = theme === "dark" ? "Mode terang" : "Mode gelap"; });
+    document.querySelectorAll(".settings .theme").forEach((b, i) => b.classList.toggle("active", (i === 0 ? "light" : "dark") === theme));
+  };
+  applyTheme(savedTheme);
+  document.querySelectorAll("#themeToggle").forEach(btn => btn.addEventListener("click", () => applyTheme(document.body.classList.contains("dark-theme") ? "light" : "dark")));
+
+  // mobile viewport
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport) viewport.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
+
+  const firebaseUrlDefault = "https://htci-2ab87-default-rtdb.asia-southeast1.firebasedatabase.app/HTC_Incinerator/monitoring.json";
   const resolveMonitoringUrl = (url) => {
-    const value = String(url || "")
-      .trim()
-      .replace(/\/$/, "");
-    return value.endsWith(".json")
-      ? value
-      : `${value}/HTC_Incinerator/monitoring.json`;
+    const value = String(url || "").trim().replace(/\/$/, "");
+    if (!value) return firebaseUrlDefault;
+    return value.endsWith(".json") ? value : `${value}/HTC_Incinerator/monitoring.json`;
   };
   const resolveMonitoringPath = (url) => {
-    const monitoringUrl = new URL(
-      resolveMonitoringUrl(url),
-      window.location.href,
-    );
-    return decodeURIComponent(monitoringUrl.pathname)
-      .replace(/^\//, "")
-      .replace(/\.json$/, "");
+    const monitoringUrl = new URL(resolveMonitoringUrl(url), window.location.href);
+    return decodeURIComponent(monitoringUrl.pathname).replace(/^\//, "").replace(/\.json$/, "");
   };
-  const sessionReady = (async () => {
-    if (!protectedPages.includes(currentPage)) return null;
-    const firebase = await import("./firebase-config.js?v=3");
-    await firebase.auth.authStateReady();
-    const user = firebase.auth.currentUser;
-    if (!user) {
-      window.location.replace("login.html");
-      return null;
-    }
-    const [profile, token] = await Promise.all([
-      firebase.get(firebase.ref(firebase.database, `users/${user.uid}`)).catch(error => {
-        console.warn("Profil belum dapat dibaca:", error);
-        return { val: () => null };
-      }),
-      user.getIdTokenResult(),
-    ]);
-    const isAdmin = token.claims.admin === true || profile.val()?.role === "admin";
-    document.querySelectorAll(".user-mini small").forEach(label => {
-      label.textContent = isAdmin ? "Administrator" : "User";
-    });
-    document.querySelectorAll("[data-admin-only]").forEach(element => {
-      element.hidden = !isAdmin;
-    });
-    document.querySelectorAll(".device-list .edit, .device-list .delete").forEach(button => {
-      button.hidden = !isAdmin;
-    });
-    return { firebase, user, isAdmin };
-  })().catch(error => {
-    console.error("Peran pengguna gagal dimuat:", error);
-    return null;
-  });
-  const requireAdmin = async () => {
-    const session = await sessionReady;
-    if (!session?.isAdmin) throw new Error("Hanya admin yang dapat mengelola alat.");
-    return session;
-  };
-  const loadUserApiLinks = async () => {
-    const session = await sessionReady;
-    if (!session) throw new Error("Silakan login kembali.");
-    const { firebase, user } = session;
-    const links = await firebase.get(firebase.ref(firebase.database, `users/${user.uid}/api`));
-    if (links.exists()) return links.val();
-    return (await firebase.get(firebase.ref(firebase.database, "deviceLinks"))).val();
-  };
-  const dateLabel = Array.from(
-    document.querySelectorAll(".heading > div > small"),
-  ).find((label) => label.textContent.includes("09:41 WIB"));
-  const updateWibClock = () => {
-    if (!dateLabel) return;
-    const parts = new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      weekday: "long",
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .formatToParts(new Date())
-      .reduce((values, part) => {
-        values[part.type] = part.value;
-        return values;
-      }, {});
-    dateLabel.textContent = `${parts.weekday.toUpperCase()}, ${parts.day} ${parts.month.toUpperCase()} ${parts.year} • ${parts.hour}:${parts.minute} WIB`;
-  };
-  updateWibClock();
-  window.setInterval(updateWibClock, 30000);
-  const greetingAccent = greeting?.querySelector("em");
+  const roleLabel = (role) => role === "owner" ? "Owner" : role === "admin" ? "Admin" : role === "guest" ? "Guest" : "User";
+  const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const num = (obj, ...keys) => { for (const k of keys) { const v = obj?.[k]; const n = Number(v); if (v !== undefined && v !== null && v !== "" && Number.isFinite(n)) return n; } return null; };
+
+  // greeting
+  const greeting = document.querySelector("[data-greeting]");
   const updateGreeting = () => {
     if (!greeting) return;
-    const hour = Number(new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Jakarta",
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date()));
-    const period = hour >= 5 && hour < 11 ? "pagi"
-      : hour >= 11 && hour < 15 ? "siang"
-      : hour >= 15 && hour < 18 ? "sore" : "malam";
-    greeting.textContent = savedUsername
-      ? `Selamat ${period}, ${savedUsername} `
-      : `Selamat ${period} `;
-    if (greetingAccent) greeting.appendChild(greetingAccent);
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+    const period = hour >= 5 && hour < 11 ? "pagi" : hour >= 11 && hour < 15 ? "siang" : hour >= 15 && hour < 18 ? "sore" : "malam";
+    const name = window.localStorage.getItem("htciUsername") || (window.__htciSession?.isGuest ? "Guest" : "User");
+    greeting.innerHTML = `Selamat ${period}, ${escapeHtml(name)} <em>✦</em>`;
   };
-  updateGreeting();
-  window.setInterval(updateGreeting, 30000);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) updateGreeting();
-  });
-  document.querySelectorAll(".user-mini").forEach((userMini) => {
-    const avatar = userMini.querySelector(":scope > b");
-    const userLabel = userMini.querySelector(":scope > span");
-    if (avatar) avatar.textContent = displayInitials;
-    if (userLabel) {
-      const role = userLabel.querySelector("small");
-      userLabel.textContent = displayUsername;
-      if (role) {
-        role.textContent = savedUsername ? "User" : "Guest";
-        userLabel.appendChild(role);
-      }
-    }
-  });
-  if (savedUsername) {
-    const profileName = document.querySelector(
-      ".profile > article:first-child h2",
-    );
-    if (profileName) profileName.textContent = savedUsername;
-    const profileDetails = document.querySelector(
-      ".profile > article:first-child p",
-    );
-    if (profileDetails)
-      profileDetails.textContent = `User · ${savedUsername === "test" ? "test@htci.com" : `${savedUsername}@htci.local`}`;
-  }
-  document.querySelectorAll(".user-mini").forEach((userMini) => {
-    const sidebarFoot = userMini.parentElement;
-    userMini
-      .querySelectorAll("button:not(.sidebar-logout)")
-      .forEach((button) => button.remove());
-    if (sidebarFoot && !sidebarFoot.querySelector(".sidebar-logout")) {
-      const logoutButton = document.createElement("button");
-      logoutButton.className = "sidebar-logout";
-      logoutButton.dataset.action = "logout";
-      logoutButton.textContent = "Keluar";
-      sidebarFoot.appendChild(logoutButton);
-    }
-  });
-  document.querySelectorAll("header .live").forEach((liveStatus) => {
-    const profileLink = document.createElement("a");
-    profileLink.className = "user-profile";
-    profileLink.href = "profile.html";
-    profileLink.title = "Buka profil";
-    profileLink.setAttribute("aria-label", "Buka profil");
-    profileLink.innerHTML =
-      '<span class="user-icon" aria-hidden="true"></span>';
-    liveStatus.replaceWith(profileLink);
-  });
+  updateGreeting(); setInterval(updateGreeting, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) updateGreeting(); });
 
-  const monitoringDevices = document.querySelector(".devices");
-  if (monitoringDevices) {
-    document.querySelector(".bottom")?.remove();
-    document.querySelector(".summary")?.remove();
-    const mainDescription = document.querySelector(".heading p");
-    if (mainDescription) mainDescription.remove();
-    const sectionTitle = monitoringDevices.previousElementSibling;
-    const sectionHeading = sectionTitle?.querySelector("h2");
-    if (sectionHeading) sectionHeading.textContent = "Monitoring alat";
+  // clock
+  const dateLabel = Array.from(document.querySelectorAll(".heading > div > small")).find((label) => label.textContent.includes("WIB") || label.textContent.includes("AGUSTUS"));
+  const updateWibClock = () => {
+    if (!dateLabel) return;
+    const parts = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()).reduce((v,p)=>{v[p.type]=p.value;return v;},{});
+    dateLabel.textContent = `${parts.weekday.toUpperCase()}, ${parts.day} ${parts.month.toUpperCase()} ${parts.year} • ${parts.hour}:${parts.minute} WIB`;
+  };
+  updateWibClock(); setInterval(updateWibClock, 30000);
 
-    const filterBar = document.createElement("div");
-    filterBar.className = "monitoring-toolbar";
-    filterBar.innerHTML =
-      '<label class="monitoring-search">⌕ <input type="search" placeholder="Cari nama alat..."></label><label class="monitoring-filter">Urutkan <select><option value="newest">Terbaru ditambahkan</option><option value="oldest">Terlama ditambahkan</option><option value="name-asc">Nama A-Z</option><option value="name-desc">Nama Z-A</option></select></label>';
-    monitoringDevices.parentElement.insertBefore(filterBar, monitoringDevices);
-
-    const deviceCards = Array.from(
-      monitoringDevices.querySelectorAll(".device"),
-    );
-    if (deviceCards.length) {
-      const fourthCard = deviceCards[deviceCards.length - 1].cloneNode(true);
-      monitoringDevices.appendChild(fourthCard);
-    }
-    monitoringDevices.innerHTML = "";
-
-    const searchInput = filterBar.querySelector("input");
-    const sortSelect = filterBar.querySelector("select");
-    const applyDeviceFilter = () => {
-      const query = searchInput.value.trim().toLowerCase();
-      const sortedCards = Array.from(
-        monitoringDevices.querySelectorAll(".device"),
-      ).sort((first, second) => {
-        if (sortSelect.value === "name-asc")
-          return first.dataset.name.localeCompare(second.dataset.name);
-        if (sortSelect.value === "name-desc")
-          return second.dataset.name.localeCompare(first.dataset.name);
-        const direction = sortSelect.value === "oldest" ? 1 : -1;
-        return (
-          direction *
-          (new Date(first.dataset.added) - new Date(second.dataset.added))
-        );
-      });
-      sortedCards.forEach((card) => monitoringDevices.appendChild(card));
-      sortedCards.forEach((card) => {
-        card.hidden = !card.dataset.name.toLowerCase().includes(query);
-      });
-    };
-    searchInput.addEventListener("input", applyDeviceFilter);
-    sortSelect.addEventListener("change", applyDeviceFilter);
-
-    monitoringDevices.innerHTML =
-      '<div class="monitoring-empty">Mengambil data sensor dari Firebase...</div>';
-    loadUserApiLinks()
-      .then(async (deviceLinks) => {
-        const firstDevice = deviceLinks && Object.values(deviceLinks)[0];
-        if (!firstDevice?.url) {
-          monitoringDevices.innerHTML =
-            '<div class="monitoring-empty">Belum ada alat. Tambahkan link Firebase dari Kelola Alat.</div>';
-          return null;
-        }
-        const firebase = await import("./firebase-config.js?v=3");
-        const monitoringRef = firebase.ref(
-          firebase.database,
-          resolveMonitoringPath(firstDevice.url),
-        );
-        firebase.onValue(monitoringRef, (snapshot) => {
-          const values = snapshot.val() || {};
-          const number = (...keys) => {
-            const value = keys
-              .map((key) => values[key])
-              .find(
-                (candidate) =>
-                  candidate !== undefined &&
-                  candidate !== null &&
-                  candidate !== "",
-              );
-            const parsed = Number(value);
-            return value === undefined || !Number.isFinite(parsed) ? null : parsed;
-          };
-          const temperature = number(
-            "temperature",
-            "temperature_c",
-            "temp_c",
-            "suhu",
-            "suhu_c",
-          );
-          const pm25 = number("pm2_5", "pm25", "pm_2_5");
-          const ch4 = number("ch4_ppm", "ch4", "methane_ppm");
-          const gasQuality = number("gas_quality_index", "gas_quality");
-          const mq135 = number("mq135_voltage", "mq135");
-          const mq4 = number("mq4_voltage", "mq4");
-          const hasSensorData = [
-            temperature,
-            pm25,
-            ch4,
-            gasQuality,
-            mq135,
-            mq4,
-          ].some((value) => value !== null && !Number.isNaN(value));
-          if (!hasSensorData) {
-            monitoringDevices.innerHTML =
-              '<div class="monitoring-empty">Belum ada data sensor di Firebase.</div>';
-            return;
-          }
-          const deviceName = firstDevice.name || "Perangkat Firebase";
-          monitoringDevices.innerHTML = `<article class="device"><h3></h3><div class="temp"><span class="temp-label">SUHU</span><strong>${temperature ?? "-"}<small>°C</small></strong><b>Gas buang</b></div><div class="sensors"><div><span class="sensor-label">Partikel debu halus</span><strong>${pm25 ?? "-"} <small>µg/m³</small></strong></div><div><span class="sensor-label">Kadar gas metana</span><strong>${ch4 ?? "-"} <small>ppm</small></strong></div><footer>Kualitas Gas <b>${gasQuality ?? "-"}/100</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, gasQuality ?? 0))}%"></i></div></footer></article>`;
-          const deviceCard = monitoringDevices.querySelector(".device");
-          deviceCard.querySelector("h3").textContent = deviceName;
-          deviceCard.dataset.name = deviceName;
-          deviceCard.dataset.added = new Date().toISOString();
-          applyDeviceFilter();
-        }, (error) => {
-          console.error("Data monitoring Firebase gagal dimuat:", error);
-          monitoringDevices.innerHTML =
-            '<div class="monitoring-empty">Data Firebase tidak dapat dimuat. Periksa koneksi dan security rules.</div>';
-        });
-      })
-      .catch((error) => {
-        console.error("Data monitoring Firebase gagal dimuat:", error);
-        monitoringDevices.innerHTML =
-          '<div class="monitoring-empty">Data Firebase tidak dapat dimuat. Periksa koneksi dan security rules.</div>';
-      });
-  }
-  document
-    .querySelectorAll(".device-list > div")
-    .forEach((deviceRow, index) => {
-      const deviceName = deviceRow.querySelector("b");
-      const deviceId = deviceRow.querySelector("small");
-      if (deviceName) deviceName.textContent = `Alat ${index + 1}`;
-      if (deviceId)
-        deviceId.textContent = monitoringFirebaseUrl;
-    });
-  const managedDeviceList = document.querySelector(".device-list");
-  const managedDeviceSearch = document.querySelector(".toolbar input");
-  if (managedDeviceList && managedDeviceSearch) {
-    managedDeviceSearch.addEventListener("input", () => {
-      const query = managedDeviceSearch.value.trim().toLowerCase();
-      managedDeviceList
-        .querySelectorAll(":scope > div")
-        .forEach((deviceRow) => {
-          deviceRow.hidden = !deviceRow.textContent
-            .toLowerCase()
-            .includes(query);
-        });
-    });
-  }
+  // brand normalize
   document.querySelectorAll(".brand").forEach((brand) => {
-    const logo = document.createElement("img");
-    logo.src = "img/sgllogo.png";
-    logo.alt = "HTCI";
-    logo.style.width = "52px";
-    logo.style.height = "52px";
-    logo.style.objectFit = "contain";
-    logo.style.display = "block";
-    const brandText = document.createElement("span");
-    brandText.textContent = "HTCI";
-    brand.textContent = "";
-    brand.appendChild(logo);
-    brand.appendChild(brandText);
+    brand.innerHTML = "";
+    const logo = document.createElement("img"); logo.src = "img/sgllogo.png"; logo.alt = "HTCI"; logo.style.width="52px"; logo.style.height="52px"; logo.style.objectFit="contain"; logo.style.display="block";
+    const t = document.createElement("span"); t.textContent = "HTCI"; brand.appendChild(logo); brand.appendChild(t);
   });
 
+  // sidebar toggle / mobile
   document.querySelectorAll(".sidebar").forEach((sidebar) => {
     const workspaceLabel = sidebar.querySelector(".workspace-label");
     if (!workspaceLabel || sidebar.querySelector(".sidebar-toggle")) return;
     const toggleButton = document.createElement("button");
-    toggleButton.className = "sidebar-toggle";
-    toggleButton.type = "button";
-    toggleButton.setAttribute("aria-label", "Minimize navbar");
-    toggleButton.innerHTML = '<span aria-hidden="true">‹</span><b>Minimize</b>';
+    toggleButton.className = "sidebar-toggle"; toggleButton.type = "button"; toggleButton.innerHTML = '<span aria-hidden="true">‹</span><b>Minimize</b>';
     workspaceLabel.before(toggleButton);
     const isMobile = window.matchMedia("(max-width: 720px)").matches;
-    const collapsed =
-      isMobile || window.localStorage.getItem("htciSidebar") === "collapsed";
+    const collapsed = isMobile || window.localStorage.getItem("htciSidebar") === "collapsed";
     sidebar.classList.toggle("collapsed", collapsed);
-    toggleButton.setAttribute(
-      "aria-label",
-      collapsed ? "Maximize navbar" : "Minimize navbar",
-    );
-    toggleButton.querySelector("b").textContent = collapsed
-      ? "Maximize"
-      : "Minimize";
-    toggleButton.querySelector("span").textContent = collapsed ? "›" : "‹";
-    toggleButton.addEventListener("click", () => {
-      const isCollapsed = sidebar.classList.toggle("collapsed");
-      window.localStorage.setItem(
-        "htciSidebar",
-        isCollapsed ? "collapsed" : "expanded",
-      );
-      toggleButton.setAttribute(
-        "aria-label",
-        isCollapsed ? "Maximize navbar" : "Minimize navbar",
-      );
-      toggleButton.querySelector("b").textContent = isCollapsed
-        ? "Maximize"
-        : "Minimize";
-      toggleButton.querySelector("span").textContent = isCollapsed ? "›" : "‹";
-    });
+    const syncToggle = () => { const c = sidebar.classList.contains("collapsed"); toggleButton.setAttribute("aria-label", c ? "Maximize navbar" : "Minimize navbar"); toggleButton.querySelector("b").textContent = c ? "Maximize" : "Minimize"; toggleButton.querySelector("span").textContent = c ? "›" : "‹"; };
+    syncToggle();
+    toggleButton.addEventListener("click", () => { sidebar.classList.toggle("collapsed"); window.localStorage.setItem("htciSidebar", sidebar.classList.contains("collapsed") ? "collapsed" : "expanded"); syncToggle(); if(window.updateMobileMenu) window.updateMobileMenu(); });
     if (isMobile) {
-      const mobileMenuButton = document.createElement("button");
-      mobileMenuButton.className = "mobile-menu-toggle";
-      mobileMenuButton.type = "button";
-      mobileMenuButton.setAttribute("aria-label", "Buka menu navigasi");
-      mobileMenuButton.innerHTML = '<span aria-hidden="true">☰</span>';
-      document.body.appendChild(mobileMenuButton);
-      const updateMobileMenu = () => {
-        const isOpen = !sidebar.classList.contains("collapsed");
-        sidebar.style.setProperty(
-          "transform",
-          isOpen ? "translateX(0)" : "translateX(-105%)",
-          "important",
-        );
-        mobileMenuButton.setAttribute(
-          "aria-label",
-          isOpen ? "Tutup menu navigasi" : "Buka menu navigasi",
-        );
-        mobileMenuButton.querySelector("span").textContent = isOpen
-          ? "×"
-          : "☰";
-      };
-      mobileMenuButton.addEventListener("click", () => {
-        sidebar.classList.toggle("collapsed");
-        updateMobileMenu();
-      });
-      sidebar.querySelectorAll(".nav-item").forEach((item) =>
-        item.addEventListener("click", () => {
-          sidebar.classList.add("collapsed");
-          updateMobileMenu();
-        }),
-      );
+      let mobileMenuButton = document.querySelector(".mobile-menu-toggle");
+      if (!mobileMenuButton) { mobileMenuButton = document.createElement("button"); mobileMenuButton.className = "mobile-menu-toggle"; mobileMenuButton.type="button"; mobileMenuButton.innerHTML='<span aria-hidden="true">☰</span>'; document.body.appendChild(mobileMenuButton); }
+      const updateMobileMenu = () => { const isOpen = !sidebar.classList.contains("collapsed"); sidebar.style.setProperty("transform", isOpen ? "translateX(0)" : "translateX(-105%)", "important"); mobileMenuButton.querySelector("span").textContent = isOpen ? "×" : "☰"; };
+      window.updateMobileMenu = updateMobileMenu;
+      mobileMenuButton.onclick = () => { sidebar.classList.toggle("collapsed"); syncToggle(); updateMobileMenu(); };
+      sidebar.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => { sidebar.classList.add("collapsed"); syncToggle(); updateMobileMenu(); }));
       updateMobileMenu();
     }
   });
 
-  if (authSwitch) {
-    authSwitch.firstChild.textContent = "Belum punya akun? ";
-  }
-
-  const authHeading = document.querySelector(".auth-form-wrap h2");
-  if (authHeading) {
-    authHeading.textContent = "Di Monitoring Pembakaran";
-    authHeading.style.fontSize = "32px";
-  }
-
-  const formDescription = document.querySelector(".form-description");
-  if (formDescription && document.querySelector('[data-auth-form="login"]')) {
-    const testAccount = document.createElement("div");
-    testAccount.className = "test-credentials";
-    testAccount.innerHTML =
-      "<strong>Akun testing</strong><span>Username: <b>test</b></span><span>Password: <b>123456</b></span>";
-    testAccount.style.display = "grid";
-    testAccount.style.gridTemplateColumns = "1fr 1fr";
-    testAccount.style.gap = "6px 12px";
-    testAccount.style.margin = "16px 0 20px";
-    testAccount.style.padding = "12px 14px";
-    testAccount.style.border = "1px solid #cfe6d9";
-    testAccount.style.borderRadius = "8px";
-    testAccount.style.background = "#eef8f1";
-    testAccount.style.color = "#5d7066";
-    testAccount.style.fontSize = "11px";
-    testAccount.querySelector("strong").style.gridColumn = "1 / -1";
-    testAccount.querySelector("strong").style.color = "#23896e";
-    formDescription.insertAdjacentElement("afterend", testAccount);
-  }
-
-  const loginForm = document.querySelector('[data-auth-form="login"]');
-  if (loginForm) {
-    const usernameLabel = loginForm.querySelector('label[for="email"]');
-    const emailInput = loginForm.querySelector("#email");
-    if (usernameLabel && emailInput) {
-      usernameLabel.textContent = "Username atau email";
-      usernameLabel.htmlFor = "username";
-      emailInput.id = "username";
-      emailInput.name = "username";
-      emailInput.type = "text";
-      emailInput.placeholder = "Masukkan username atau email terdaftar";
-      emailInput.autocomplete = "username";
-    }
-  }
-
-  if (introCopy && document.body.classList.contains("auth-page")) {
-    const layoutStyle = document.createElement("style");
-    layoutStyle.textContent = `
-            .auth-intro { position: relative; }
-            .auth-intro .intro-copy {
-                position: absolute;
-                top: 122px;
-                left: 9vw;
-                right: 9vw;
-                transform: none !important;
-            }
-            @media (max-width: 720px) {
-                .auth-intro .intro-copy {
-                    top: 102px;
-                    left: 25px;
-                    right: 25px;
-                }
-            }
-        `;
-    document.head.appendChild(layoutStyle);
-    const introHeading = introCopy.querySelector("h1");
-    if (introHeading) {
-      introHeading.innerHTML =
-        "Monitoring data pembakaran<br><em>lebih terkendali.</em>";
-    }
-  }
-
-  const showToast = (message) => {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add("show");
-    window.setTimeout(() => toast.classList.remove("show"), 2400);
-  };
-
-  document.querySelectorAll("[data-auth-form]").forEach((form) => {
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const isLogin = form.dataset.authForm !== "register";
-      const identifier = isLogin
-        ? form.querySelector('input[name="username"]').value.trim()
-        : form.querySelector('input[type="email"]').value.trim();
-      const username = isLogin
-        ? identifier.split("@")[0]
-        : form.querySelector("#name").value.trim();
-      const email = identifier.includes("@")
-        ? identifier
-        : identifier.toLowerCase() === "test"
-          ? "test@htci.com"
-          : `${identifier.toLowerCase()}@htci.local`;
-      const password = form.querySelector('input[type="password"]').value;
-      const authPassword = password;
-      const submitButton = form.querySelector('button[type="submit"]');
-      submitButton.disabled = true;
+  // session
+  const sessionReady = (async () => {
+    if (!protectedPages.includes(currentPage)) return null;
+    const firebase = await import("./firebase-config.js?v=3");
+    await firebase.auth.authStateReady();
+    let user = firebase.auth.currentUser;
+    if (!user) { window.location.replace("login.html"); return null; }
+    const [profileSnap, ownerSnap] = await Promise.all([
+      firebase.get(firebase.ref(firebase.database, `users/${user.uid}`)).catch(() => ({ exists:()=>false, val:()=>null })),
+      firebase.get(firebase.ref(firebase.database, "config/ownerUid")).catch(() => ({ exists:()=>false, val:()=>null })),
+    ]);
+    const profile = profileSnap.val() || {};
+    let role = profile.role || (user.isAnonymous ? "guest" : "user");
+    const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
+    if (!ownerUid && !user.isAnonymous) {
       try {
-        const firebase = await import("./firebase-config.js?v=3");
-        const {
-          auth,
-          createUserWithEmailAndPassword,
-          signInWithEmailAndPassword,
-        } = firebase;
-        if (!isLogin) {
-          const credential = await createUserWithEmailAndPassword(auth, email, authPassword);
-          window.localStorage.setItem("htciUsername", username || email.split("@")[0]);
-          try {
-            await saveLogin(firebase, credential.user, username || email.split("@")[0]);
-          } catch (error) {
-            console.warn("Akun berhasil dibuat, tetapi profil belum tersimpan:", error);
-          }
-          showToast("Akun berhasil dibuat");
-        } else {
-          const userCredential = await signInWithEmailAndPassword(auth, email, authPassword);
-          try {
-            await saveLogin(firebase, userCredential.user, username);
-          } catch (error) {
-            console.warn(
-              "Login berhasil, tetapi riwayat login tidak tersimpan:",
-              error,
-            );
-          }
-          window.localStorage.setItem("htciUsername", username);
-          showToast("Berhasil masuk ke workspace");
-        }
-        window.setTimeout(() => {
-          window.location.href = "dashboard.html";
-        }, 500);
-      } catch (error) {
-        console.error("Login Firebase gagal:", error);
-        showToast(getFirebaseMessage(error.code));
-        submitButton.disabled = false;
-      }
-    });
-  });
+        await firebase.set(firebase.ref(firebase.database, "config/ownerUid"), user.uid);
+        role = "owner";
+        await firebase.update(firebase.ref(firebase.database, `users/${user.uid}`), { uid: user.uid, role, username: profile.username || window.localStorage.getItem("htciUsername") || user.email?.split("@")[0] || "Owner", email: user.email || "" });
+      } catch (e) { console.warn("Bootstrap owner gagal:", e); }
+    } else if (ownerUid && ownerUid === user.uid) {
+      role = "owner";
+      if (profile.role !== "owner") { try { await firebase.update(firebase.ref(firebase.database, `users/${user.uid}`), { role: "owner" }); } catch {} }
+    }
+    if (user.isAnonymous) role = "guest";
+    const session = { firebase, user, profile, role, isOwner: role === "owner", isAdmin: role === "admin", isGuest: role === "guest", canManage: role === "owner", uid: user.uid };
+    window.__htciSession = session;
 
-  document.querySelectorAll("[data-page-link]").forEach((link) => {
-    link.addEventListener("click", (event) => {
-      const target = link.dataset.pageLink;
-      if (target === window.location.pathname.split("/").pop())
-        event.preventDefault();
+    const displayName = profile.username || window.localStorage.getItem("htciUsername") || (session.isGuest ? "Guest" : (user.email?.split("@")[0] || "User"));
+    window.localStorage.setItem("htciUsername", session.isGuest ? "Guest" : displayName);
+    const initials = displayName.slice(0,2).toUpperCase();
+    document.querySelectorAll(".user-mini").forEach((um) => {
+      const avatar = um.querySelector(":scope > b"); const label = um.querySelector(":scope > span"); const roleEl = label?.querySelector("small");
+      if (avatar) avatar.textContent = initials;
+      if (label) { label.childNodes[0].textContent = displayName; }
+      if (roleEl) roleEl.textContent = roleLabel(role);
+      // ensure logout button
+      const foot = um.parentElement;
+      if (foot && !foot.querySelector(".sidebar-logout")) { const b=document.createElement("button"); b.className="sidebar-logout"; b.dataset.action="logout"; b.textContent="Keluar"; foot.appendChild(b); }
+      um.querySelectorAll("button:not(.sidebar-logout)").forEach(b=>b.remove());
     });
-  });
+    document.querySelectorAll("header .live b").forEach(b=> b.textContent = initials);
+    document.querySelectorAll("[data-owner-only]").forEach(el => el.hidden = !session.isOwner);
+    document.querySelectorAll("[data-admin-only]").forEach(el => el.hidden = !(session.isOwner || session.isAdmin));
 
-  document.querySelectorAll('[data-action="logout"]').forEach((button) => {
-    button.addEventListener("click", () => {
-      const logoutModal = document.createElement("div");
-      logoutModal.className = "modal logout-modal";
-      logoutModal.innerHTML =
-        '<div><small>KELUAR DARI AKUN</small><h2>Yakin ingin keluar?</h2><p>Sesi login kamu akan diakhiri.</p><div class="modal-actions"><button class="outline" type="button">Tidak</button><button class="primary" type="button">Ya, keluar</button></div></div>';
-      document.body.appendChild(logoutModal);
-      logoutModal.classList.add("show");
-      const closeModal = () => logoutModal.remove();
-      logoutModal
-        .querySelector(".outline")
-        .addEventListener("click", closeModal);
-      logoutModal.addEventListener("click", (event) => {
-        if (event.target === logoutModal) closeModal();
-      });
-      logoutModal
-        .querySelector(".primary")
-        .addEventListener("click", async () => {
-          const { auth, signOut } = await import("./firebase-config.js?v=3");
-          await signOut(auth);
+    // replace header live with profile link
+    document.querySelectorAll("header .live").forEach((liveStatus) => {
+      if (liveStatus.dataset.boundProfile) return;
+      liveStatus.dataset.boundProfile = "1";
+      // keep it simple but clickable
+      liveStatus.style.cursor = "pointer";
+      liveStatus.addEventListener("click", () => { window.location.href = "profile.html"; });
+    });
+
+    bindLogout(firebase);
+    updateGreeting();
+    return session;
+  })().catch((e) => { console.error("Session error", e); showToast("Sesi gagal dimuat."); return null; });
+
+  function bindLogout(firebase) {
+    document.querySelectorAll('[data-action="logout"]').forEach((button) => {
+      if (button.dataset.boundLogout) return;
+      button.dataset.boundLogout = "1";
+      button.addEventListener("click", () => {
+        const modal = document.createElement("div");
+        modal.className = "modal logout-modal show";
+        modal.innerHTML = '<div><small>KELUAR DARI AKUN</small><h2>Yakin ingin keluar?</h2><p>Sesi login kamu akan diakhiri.</p><div class="modal-actions"><button class="outline" type="button" id="logoutNo">Tidak</button><button class="primary" type="button" id="logoutYes">Ya, keluar</button></div></div>';
+        document.body.appendChild(modal);
+        modal.querySelector('#logoutNo').onclick = () => modal.remove();
+        modal.addEventListener('click', (e)=>{ if(e.target===modal) modal.remove(); });
+        modal.querySelector('#logoutYes').onclick = async () => {
+          try { await firebase.signOut(firebase.auth); } catch {}
           window.localStorage.removeItem("htciUsername");
           window.location.href = "index.html";
-        });
-    });
-  });
-
-  const languageSelect = document.querySelector(".settings select");
-  const themeButtons = document.querySelectorAll(".settings .theme");
-  const savedLanguage =
-    window.localStorage.getItem("htciLanguage") || "Bahasa Indonesia";
-  const savedTheme = window.localStorage.getItem("htciTheme") || "light";
-  const applyLanguage = (language) => {
-    const english = language === "English";
-    document.documentElement.lang = english ? "en" : "id";
-    const translations = english
-      ? {
-          label: "Workspace settings",
-          title: "Profile & settings",
-          description: "Manage your account and monitoring preferences.",
-          preferences: "Preferences",
-          language: "Application language",
-          languageHint: "Choose the language used in the dashboard",
-          theme: "Appearance theme",
-          themeHint: "Adjust the appearance for your comfort",
-          notifications: "Warning notifications",
-          notificationsHint: "Get notified when a sensor exceeds its limit",
-          logout: "Sign out of account",
-        }
-      : {
-          label: "PENGATURAN WORKSPACE",
-          title: "Profil & pengaturan",
-          description: "Atur akun dan preferensi pengalaman monitoring Anda.",
-          preferences: "Preferensi",
-          language: "Bahasa aplikasi",
-          languageHint: "Pilih bahasa yang digunakan di dashboard",
-          theme: "Tema tampilan",
-          themeHint: "Sesuaikan tampilan untuk kenyamanan Anda",
-          notifications: "Notifikasi peringatan",
-          notificationsHint: "Dapatkan notifikasi saat sensor melewati batas",
-          logout: "Keluar dari akun",
         };
-    const headingSmall = document.querySelector(".heading > div > small");
-    const heading = document.querySelector(".heading h1");
-    const headingDescription = document.querySelector(".heading p");
-    const settingsHeading = document.querySelector(".settings h2");
-    const settingBlocks = document.querySelectorAll(".settings > div");
-    if (headingSmall) headingSmall.textContent = translations.label;
-    if (heading) heading.textContent = translations.title;
-    if (headingDescription)
-      headingDescription.textContent = translations.description;
-    if (settingsHeading) settingsHeading.textContent = translations.preferences;
-    if (settingBlocks[0]) {
-      settingBlocks[0].querySelector("b").textContent = translations.language;
-      settingBlocks[0].querySelector("small").textContent =
-        translations.languageHint;
-    }
-    if (settingBlocks[1]) {
-      settingBlocks[1].querySelector("b").textContent = translations.theme;
-      settingBlocks[1].querySelector("small").textContent =
-        translations.themeHint;
-    }
-    if (settingBlocks[2]) {
-      settingBlocks[2].querySelector("b").textContent =
-        translations.notifications;
-      settingBlocks[2].querySelector("small").textContent =
-        translations.notificationsHint;
-    }
-    const logoutLink = document.querySelector(".danger");
-    if (logoutLink) logoutLink.textContent = `↪ ${translations.logout}`;
-  };
-  if (languageSelect) {
-    languageSelect.value = savedLanguage;
-    languageSelect.addEventListener("change", () => {
-      window.localStorage.setItem("htciLanguage", languageSelect.value);
-      applyLanguage(languageSelect.value);
-    });
-    applyLanguage(savedLanguage);
-  }
-  document.body.classList.toggle("dark-theme", savedTheme === "dark");
-  themeButtons.forEach((button, index) => {
-    button.classList.toggle(
-      "active",
-      savedTheme === (index === 0 ? "light" : "dark"),
-    );
-    button.addEventListener("click", () => {
-      const theme = index === 0 ? "light" : "dark";
-      window.localStorage.setItem("htciTheme", theme);
-      document.body.classList.toggle("dark-theme", theme === "dark");
-      themeButtons.forEach((themeButton, themeIndex) =>
-        themeButton.classList.toggle("active", themeIndex === index),
-      );
-    });
-  });
-
-  const saveDeviceLink = async (deviceName, firebaseApi, existingKey = null) => {
-    const { firebase, user } = await requireAdmin();
-    const deviceKey = existingKey || firebase.push(firebase.ref(firebase.database, "deviceLinks")).key;
-    const deviceData = {
-      name: deviceName,
-      url: firebaseApi,
-      updatedAt: firebase.serverTimestamp(),
-      updatedBy: user.uid,
-    };
-    await firebase.update(firebase.ref(firebase.database), {
-      [`users/${user.uid}/api/${deviceKey}`]: deviceData,
-      [`deviceLinks/${deviceKey}`]: deviceData,
-    });
-    return deviceKey;
-  };
-  const loadDeviceLinks = loadUserApiLinks;
-
-  const addDeviceButton = document.querySelector(
-    '[data-message="Form tambah alat dibuka"]',
-  );
-  const deviceList = document.querySelector(".device-list");
-  if (addDeviceButton && deviceList) {
-    const deviceModal = document.createElement("div");
-    deviceModal.className = "modal device-modal";
-    deviceModal.innerHTML = `<div><button class="close" type="button" aria-label="Tutup">×</button><small>PERANGKAT IOT</small><h2>Tambah alat</h2><p>Masukkan data alat yang ingin dipantau.</p><form><label>Nama alat<input name="deviceName" placeholder="Contoh: Alat 5" required></label><label>Link/API key Firebase<input name="firebaseApi" value="${monitoringFirebaseUrl}" required></label><button class="primary full" type="submit">Simpan alat</button></form></div>`;
-    document.body.appendChild(deviceModal);
-    const closeDeviceModal = () => deviceModal.classList.remove("show");
-    addDeviceButton.addEventListener("click", async () => {
-      try { await requireAdmin(); deviceModal.classList.add("show"); }
-      catch (error) { showToast(error.message); }
-    });
-    deviceModal
-      .querySelector(".close")
-      .addEventListener("click", closeDeviceModal);
-    deviceModal.addEventListener("click", (event) => {
-      if (event.target === deviceModal) closeDeviceModal();
-    });
-    deviceModal
-      .querySelector("form")
-      .addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        const newRow = document.createElement("div");
-        const deviceName = String(formData.get("deviceName")).trim();
-        const firebaseApi = String(formData.get("firebaseApi")).trim();
-        try {
-          newRow.dataset.key = await saveDeviceLink(deviceName, firebaseApi);
-        } catch (error) {
-          console.error("Link perangkat gagal disimpan ke Firebase:", error);
-          showToast("Link gagal disimpan ke Firebase");
-          return;
-        }
-        newRow.innerHTML = `<b></b><small></small><button class="edit" type="button">Edit</button><button class="delete" type="button">Hapus</button>`;
-        newRow.querySelector("b").textContent = deviceName;
-        newRow.querySelector("small").textContent = firebaseApi;
-        newRow.dataset.api = formData.get("firebaseApi");
-        deviceList.appendChild(newRow);
-        closeDeviceModal();
-        showToast(`${formData.get("deviceName")} berhasil ditambahkan`);
       });
+    });
   }
 
-  if (deviceList) {
-    deviceList
-      .querySelectorAll(".edit")
-      .forEach((button) => button.removeAttribute("data-action"));
-    deviceList
-      .querySelectorAll(".delete")
-      .forEach((button) => button.removeAttribute("data-action"));
-    const editModal = document.createElement("div");
-    editModal.className = "modal device-modal";
-    editModal.innerHTML = `<div><button class="close" type="button" aria-label="Tutup">×</button><small>PERANGKAT IOT</small><h2>Edit alat</h2><p>Perbarui nama dan link/API key Firebase.</p><form><label>Nama alat<input name="deviceName" required></label><label>Link/API key Firebase<input name="firebaseApi" required></label><button class="primary full" type="submit">Simpan perubahan</button></form></div>`;
-    document.body.appendChild(editModal);
-    let selectedDevice = null;
-    const closeEditModal = () => editModal.classList.remove("show");
-    editModal.querySelector(".close").addEventListener("click", closeEditModal);
-    editModal.addEventListener("click", (event) => {
-      if (event.target === editModal) closeEditModal();
-    });
-    deviceList.addEventListener("click", (event) => {
-      const editButton = event.target.closest(".edit");
-      if (!editButton || editButton.hidden) return;
-      selectedDevice = editButton.parentElement;
-      const currentName = selectedDevice.querySelector("b")?.textContent || "";
-      const currentDetails =
-        selectedDevice.querySelector("small")?.textContent || "";
-      editModal.querySelector('[name="deviceName"]').value = currentName;
-      editModal.querySelector('[name="firebaseApi"]').value =
-        currentDetails.split(" · ●")[0];
-      editModal.classList.add("show");
-    });
-    editModal
-      .querySelector("form")
-      .addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (!selectedDevice) return;
-        const formData = new FormData(event.currentTarget);
-        const deviceName = String(formData.get("deviceName")).trim();
-        const firebaseApi = String(formData.get("firebaseApi")).trim();
-        try {
-          await saveDeviceLink(deviceName, firebaseApi, selectedDevice.dataset.key);
-        } catch (error) {
-          console.error("Link perangkat gagal diperbarui di Firebase:", error);
-          showToast("Link gagal diperbarui di Firebase");
-          return;
-        }
-        selectedDevice.querySelector("b").textContent = deviceName;
-        selectedDevice.querySelector("small").textContent =
-          firebaseApi;
-        closeEditModal();
-        showToast("Data alat berhasil diperbarui");
-      });
+  async function requireOwner() {
+    const s = await sessionReady; if (!s?.isOwner) throw new Error("Hanya owner yang dapat melakukan ini."); return s;
+  }
 
-    const deleteModal = document.createElement("div");
-    deleteModal.className = "modal device-modal";
-    deleteModal.innerHTML =
-      '<div><small>HAPUS PERANGKAT</small><h2>Hapus alat?</h2><p class="delete-confirmation">Data alat ini akan dihapus dari daftar.</p><div class="modal-actions"><button class="outline" type="button">Tidak</button><button class="primary" type="button">Ya, hapus</button></div></div>';
-    document.body.appendChild(deleteModal);
-    let selectedDeleteDevice = null;
-    const closeDeleteModal = () => deleteModal.classList.remove("show");
-    deleteModal
-      .querySelector(".outline")
-      .addEventListener("click", closeDeleteModal);
-    deleteModal.addEventListener("click", (event) => {
-      if (event.target === deleteModal) closeDeleteModal();
-    });
-    deviceList.addEventListener("click", (event) => {
-      const deleteButton = event.target.closest(".delete");
-      if (!deleteButton || deleteButton.hidden) return;
-      selectedDeleteDevice = deleteButton.parentElement;
-      const deviceName =
-        selectedDeleteDevice.querySelector("b")?.textContent || "alat ini";
-      deleteModal.querySelector(".delete-confirmation").textContent =
-        `Yakin ingin menghapus ${deviceName}?`;
-      deleteModal.classList.add("show");
-    });
-    deleteModal.querySelector(".primary").addEventListener("click", async () => {
-      if (!selectedDeleteDevice) return;
-      try {
-        const { firebase, user } = await requireAdmin();
-        const key = selectedDeleteDevice.dataset.key;
-        if (!key) throw new Error("ID alat tidak ditemukan.");
-        await firebase.update(firebase.ref(firebase.database), {
-          [`users/${user.uid}/api/${key}`]: null,
-          [`deviceLinks/${key}`]: null,
-        });
-        selectedDeleteDevice.remove();
-      } catch (error) {
-        showToast(error.message);
-        return;
+  async function loadDeviceLinksForSession() {
+    const s = await sessionReady; if (!s) throw new Error("Silakan login kembali.");
+    const { firebase, user, isOwner, isGuest } = s;
+    const allSnap = await firebase.get(firebase.ref(firebase.database, "deviceLinks"));
+    const all = allSnap.exists() ? allSnap.val() : {};
+    if (isOwner || isGuest) return all; // owner sees all; guest sees all monitoring
+    const assignedSnap = await firebase.get(firebase.ref(firebase.database, `deviceAssignments/${user.uid}`));
+    if (!assignedSnap.exists()) return {};
+    const assigned = assignedSnap.val() || {};
+    const out = {}; Object.keys(assigned).forEach(k => { if (all[k]) out[k] = all[k]; }); return out;
+  }
+  async function loadAllDeviceLinks() {
+    const s = await sessionReady; if (!s) return {};
+    const snap = await s.firebase.get(s.firebase.ref(s.firebase.database, "deviceLinks"));
+    return snap.exists() ? snap.val() : {};
+  }
+
+  // ---------- DASHBOARD ----------
+  const dashboardDevices = document.getElementById("dashboardDevices");
+  const detailPanel = document.getElementById("deviceDetailPanel");
+  const historyBody = document.getElementById("historyTableBody");
+  const historySelect = document.getElementById("historyDeviceSelect");
+  let dashboardState = { devices: {}, selectedKey: null, unsub: [], latestByKey: {} };
+
+  function setStat(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+  function fmtTime(ts) { if (!ts) return '-'; const d = new Date(ts); return d.toLocaleString('id-ID', { timeZone:'Asia/Jakarta', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
+
+  function renderDetail(key) {
+    if (!detailPanel) return;
+    const d = dashboardState.devices[key]; const latest = dashboardState.latestByKey[key] || {};
+    if (!d) { detailPanel.innerHTML = '<div class="detail-empty">Pilih alat untuk melihat informasi.</div>'; return; }
+    const photo = d.photo ? `<img class="detail-photo" src="${escapeHtml(d.photo)}" alt="${escapeHtml(d.name||'Alat')}" onerror="this.style.display='none'">` : `<div class="detail-photo placeholder">Tidak ada foto alat</div>`;
+    detailPanel.innerHTML = `
+      <div class="detail-card">
+        <small>INFORMASI ALAT</small>
+        <h3>${escapeHtml(d.name || 'Alat')}</h3>
+        ${photo}
+        <div class="detail-meta">
+          <div><span>Status</span><b class="${latest.online ? 'ok' : 'muted'}">${latest.online ? 'Online' : 'Menunggu data'}</b></div>
+          <div><span>Suhu terakhir</span><b>${latest.temperature ?? '-'} °C</b></div>
+          <div><span>Kualitas gas</span><b>${latest.gasQuality ?? '-'}/100</b></div>
+        </div>
+        <div class="detail-block"><h4>Deskripsi / Informasi</h4><p>${escapeHtml(d.description || 'Belum ada informasi alat. Owner dapat menambahkannya di Kelola Alat.')}</p></div>
+        <div class="detail-block"><h4>Tutorial Penggunaan</h4><p>${escapeHtml(d.tutorial || 'Belum ada tutorial. Owner dapat menambahkannya di Kelola Alat.')}</p></div>
+        <div class="detail-block"><h4>Link/API Monitoring</h4><p class="mono">${escapeHtml(d.url || '-')}</p></div>
+      </div>`;
+  }
+
+  async function maybeLogBurn(firebase, key, values) {
+    if (!key) return;
+    const now = Date.now();
+    const last = Number(localStorage.getItem('htci_lastBurn_'+key) || 0);
+    if (now - last < 5 * 60 * 1000) return; // 5 minutes
+    const has = ['temperature','pm25','ch4','gasQuality'].some(k => values[k] !== null && values[k] !== undefined);
+    if (!has) return;
+    localStorage.setItem('htci_lastBurn_'+key, String(now));
+    try {
+      const payload = { ts: firebase.serverTimestamp(), tsClient: now, temperature: values.temperature, pm25: values.pm25, ch4: values.ch4, gasQuality: values.gasQuality, mq135: values.mq135 ?? null, mq4: values.mq4 ?? null };
+      await firebase.push(firebase.ref(firebase.database, `burnHistory/${key}`), payload);
+    } catch (e) { console.warn('Gagal simpan riwayat pembakaran', e); localStorage.setItem('htci_lastBurn_'+key, String(last)); }
+  }
+
+  function renderDashboardCards() {
+    if (!dashboardDevices) return;
+    const entries = Object.entries(dashboardState.devices);
+    const countEl = document.getElementById('navDeviceCount'); if (countEl) countEl.textContent = String(entries.length);
+    setStat('statDevices', `${entries.length} <small>/ ${entries.length} alat</small>`);
+    document.getElementById('statDevicesBar')?.style.setProperty('width', entries.length ? '100%' : '0%');
+    setStat('statDevicesNote', entries.length ? 'Alat yang dapat Anda akses' : 'Belum ada alat untuk akun ini');
+
+    if (!entries.length) {
+      dashboardDevices.innerHTML = '<div class="monitoring-empty">Belum ada alat. Owner dapat menambah alat di menu Kelola Alat. Guest/Admin hanya melihat alat yang dibagikan.</div>';
+      renderDetail(null);
+      return;
+    }
+    dashboardDevices.innerHTML = entries.map(([key, d]) => {
+      const latest = dashboardState.latestByKey[key] || {};
+      const active = dashboardState.selectedKey === key ? 'selected' : '';
+      return `<article class="device monitor-card ${active}" data-key="${escapeHtml(key)}">
+        <div class="device-card-top"><div><h3>${escapeHtml(d.name || 'Alat')}</h3><small>${escapeHtml((d.description||'').slice(0,60) || 'Klik untuk detail & tutorial')}</small></div><span class="pill ${latest.online?'on':'off'}">${latest.online?'Live':'Offline'}</span></div>
+        <div class="temp"><span class="temp-label">SUHU</span><strong>${latest.temperature ?? '-'}<small>°C</small></strong><b>Gas buang</b></div>
+        <div class="sensors">
+          <div><span class="sensor-label">Partikel debu halus</span><strong>${latest.pm25 ?? '-'} <small>µg/m³</small></strong></div>
+          <div><span class="sensor-label">Kadar gas metana</span><strong>${latest.ch4 ?? '-'} <small>ppm</small></strong></div>
+        </div>
+        <footer>Kualitas Gas <b>${latest.gasQuality ?? '-'}/100</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, Number(latest.gasQuality)||0))}%"></i></div></footer>
+      </article>`;
+    }).join('');
+    dashboardDevices.querySelectorAll('[data-key]').forEach(card => card.addEventListener('click', () => {
+      dashboardState.selectedKey = card.dataset.key;
+      renderDashboardCards(); renderDetail(dashboardState.selectedKey); loadHistoryForSelected();
+      if (historySelect) historySelect.value = dashboardState.selectedKey;
+    }));
+    if (!dashboardState.selectedKey || !dashboardState.devices[dashboardState.selectedKey]) {
+      dashboardState.selectedKey = entries[0][0];
+    }
+    // mark selected
+    dashboardDevices.querySelectorAll('[data-key]').forEach(card => card.classList.toggle('selected', card.dataset.key === dashboardState.selectedKey));
+    renderDetail(dashboardState.selectedKey);
+    syncHistorySelect();
+  }
+
+  function syncHistorySelect() {
+    if (!historySelect) return;
+    const entries = Object.entries(dashboardState.devices);
+    historySelect.innerHTML = entries.map(([k,d]) => `<option value="${escapeHtml(k)}">${escapeHtml(d.name||k)}</option>`).join('') || '<option value="">Tidak ada alat</option>';
+    if (dashboardState.selectedKey) historySelect.value = dashboardState.selectedKey;
+  }
+
+  async function loadHistoryForSelected() {
+    if (!historyBody) return;
+    const s = await sessionReady; if (!s) return;
+    const key = dashboardState.selectedKey;
+    if (!key) { historyBody.innerHTML = '<tr><td colspan="5" class="muted-cell">Belum ada alat dipilih.</td></tr>'; return; }
+    historyBody.innerHTML = '<tr><td colspan="5" class="muted-cell">Memuat riwayat...</td></tr>';
+    try {
+      const snap = await s.firebase.get(s.firebase.ref(s.firebase.database, `burnHistory/${key}`));
+      const val = snap.exists() ? snap.val() : {};
+      const rows = Object.values(val || {}).sort((a,b)=>(b.tsClient||0)-(a.tsClient||0)).slice(0, 50);
+      if (!rows.length) { historyBody.innerHTML = '<tr><td colspan="5" class="muted-cell">Belum ada riwayat. Data akan tersimpan otomatis tiap 5 menit saat monitoring aktif.</td></tr>'; return; }
+      historyBody.innerHTML = rows.map(r => `<tr><td>${escapeHtml(fmtTime(r.tsClient))}</td><td>${r.temperature ?? '-'} °C</td><td>${r.pm25 ?? '-'} µg/m³</td><td>${r.ch4 ?? '-'} ppm</td><td>${r.gasQuality ?? '-'}/100</td></tr>`).join('');
+      // stat burn
+      if (rows.length) {
+        const oldest = rows[rows.length-1].tsClient || Date.now();
+        const mins = Math.max(0, Math.round((Date.now() - oldest) / 60000));
+        setStat('statBurn', `${mins} <small>menit</small>`);
+        document.getElementById('statBurnNote').textContent = `Dari ${rows.length} log tersimpan (tiap 5 menit)`;
       }
-      selectedDeleteDevice = null;
-      closeDeleteModal();
-      showToast("Alat berhasil dihapus");
+    } catch (e) {
+      console.error(e);
+      historyBody.innerHTML = '<tr><td colspan="5" class="muted-cell">Riwayat tidak dapat dimuat (cek rules Firebase).</td></tr>';
+    }
+  }
+
+  function updateAggregateStats() {
+    const vals = Object.values(dashboardState.latestByKey).filter(v => v && v.online);
+    if (!vals.length) { setStat('statTemp','-<small>°C</small>'); setStat('statGas','-'); const b=document.getElementById('statGasBadge'); if(b) b.textContent='Menunggu data'; return; }
+    const temps = vals.map(v=>v.temperature).filter(v=>typeof v==='number');
+    const gases = vals.map(v=>v.gasQuality).filter(v=>typeof v==='number');
+    if (temps.length) setStat('statTemp', `${(temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1)}<small>°C</small>`);
+    if (gases.length) { const avg = gases.reduce((a,b)=>a+b,0)/gases.length; setStat('statGas', avg >= 70 ? 'Baik' : avg >= 40 ? 'Waspada' : 'Buruk'); const b=document.getElementById('statGasBadge'); if(b) b.textContent = avg>=70 ? 'Dalam batas aman' : 'Perlu perhatian'; }
+  }
+
+  async function initDashboard() {
+    if (!dashboardDevices) return;
+    const s = await sessionReady; if (!s) return;
+    const { firebase } = s;
+    dashboardDevices.innerHTML = '<div class="monitoring-empty">Memuat alat...</div>';
+    try {
+      const devices = await loadDeviceLinksForSession();
+      dashboardState.devices = devices || {};
+      dashboardState.latestByKey = {};
+      dashboardState.unsub.forEach(u=>{try{u();}catch{}});
+      dashboardState.unsub = [];
+      renderDashboardCards();
+      syncHistorySelect();
+      loadHistoryForSelected();
+      // subscribe each device
+      for (const [key, dev] of Object.entries(dashboardState.devices)) {
+        const path = resolveMonitoringPath(dev.url);
+        const r = firebase.ref(firebase.database, path);
+        const unsub = firebase.onValue(r, (snap) => {
+          const v = snap.val() || {};
+          const latest = {
+            temperature: num(v,'temperature','temperature_c','temp_c','suhu','suhu_c'),
+            pm25: num(v,'pm2_5','pm25','pm_2_5'),
+            ch4: num(v,'ch4_ppm','ch4','methane_ppm'),
+            gasQuality: num(v,'gas_quality_index','gas_quality'),
+            mq135: num(v,'mq135_voltage','mq135'),
+            mq4: num(v,'mq4_voltage','mq4'),
+            online: snap.exists()
+          };
+          dashboardState.latestByKey[key] = latest;
+          // update card in place
+          const card = dashboardDevices.querySelector(`[data-key="${CSS.escape(key)}"]`);
+          if (card) {
+            card.querySelector('.pill').className = `pill ${latest.online?'on':'off'}`;
+            card.querySelector('.pill').textContent = latest.online ? 'Live' : 'Offline';
+            const strongs = card.querySelectorAll('.temp strong, .sensors strong');
+            if (strongs[0]) strongs[0].innerHTML = `${latest.temperature ?? '-'}<small>°C</small>`;
+            if (strongs[1]) strongs[1].innerHTML = `${latest.pm25 ?? '-'} <small>µg/m³</small>`;
+            if (strongs[2]) strongs[2].innerHTML = `${latest.ch4 ?? '-'} <small>ppm</small>`;
+            const fb = card.querySelector('footer b'); if (fb) fb.textContent = `${latest.gasQuality ?? '-'}/100`;
+            const bar = card.querySelector('footer .bar i'); if (bar) bar.style.width = `${Math.max(0,Math.min(100, Number(latest.gasQuality)||0))}%`;
+          }
+          if (dashboardState.selectedKey === key) renderDetail(key);
+          updateAggregateStats();
+          maybeLogBurn(firebase, key, latest);
+        }, (err) => { console.warn('monitoring read error', key, err); });
+        dashboardState.unsub.push(unsub);
+      }
+    } catch (e) {
+      console.error(e);
+      dashboardDevices.innerHTML = '<div class="monitoring-empty">Gagal memuat data. Pastikan login dan rules Firebase sudah benar.</div>';
+    }
+  }
+
+  if (historySelect) historySelect.addEventListener('change', () => { dashboardState.selectedKey = historySelect.value; renderDashboardCards(); loadHistoryForSelected(); });
+  document.getElementById('openHistoryBtn')?.addEventListener('click', () => { document.querySelector('.history-card')?.scrollIntoView({behavior:'smooth', block:'start'}); loadHistoryForSelected(); });
+  document.getElementById('refreshDashboard')?.addEventListener('click', () => { initDashboard(); showToast('Data dimuat ulang.'); });
+
+  // device search filter
+  const deviceSearch = document.getElementById('deviceSearch');
+  if (deviceSearch) deviceSearch.addEventListener('input', () => {
+    const q = deviceSearch.value.toLowerCase().trim();
+    document.querySelectorAll('#deviceList .device-row').forEach(row => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+
+  // ---------- DEVICES PAGE (owner manage, admin view assigned) ----------
+  const deviceList = document.getElementById('deviceList');
+  const deviceModal = document.getElementById('deviceModal');
+  const openAdd = document.getElementById('openAddDevice');
+  const closeModal = () => deviceModal?.classList.remove('show');
+  const nameInput = () => document.getElementById('deviceName');
+  const urlInput = () => document.getElementById('firebaseApi');
+  const descInput = () => document.getElementById('deviceDesc');
+  const tutInput = () => document.getElementById('deviceTutorial');
+  const photoInput = () => document.getElementById('devicePhoto');
+  let editingKey = null;
+
+  function openDeviceModal(device=null, key=null) {
+    if (!deviceModal) return;
+    editingKey = key;
+    deviceModal.querySelector('small').textContent = key ? 'EDIT PERANGKAT' : 'TAMBAHKAN ALAT';
+    deviceModal.querySelector('h2').textContent = key ? 'Edit alat incinerator' : 'Tambah alat baru';
+    if (nameInput()) nameInput().value = device?.name || '';
+    if (urlInput()) urlInput().value = device?.url || '';
+    if (descInput()) descInput().value = device?.description || '';
+    if (tutInput()) tutInput().value = device?.tutorial || '';
+    if (photoInput()) photoInput().value = device?.photo || '';
+    deviceModal.classList.add('show');
+  }
+
+  async function renderDeviceList() {
+    if (!deviceList) return;
+    const s = await sessionReady; if (!s) return;
+    deviceList.innerHTML = '<div class="muted-cell" style="padding:16px">Memuat alat...</div>';
+    try {
+      const { firebase, canManage, isOwner, uid } = s;
+      const all = await loadAllDeviceLinks();
+      let assignments = {};
+      if (isOwner) {
+        const assignmentsSnap = await firebase.get(firebase.ref(firebase.database, 'deviceAssignments'));
+        assignments = assignmentsSnap.exists() ? assignmentsSnap.val() : {};
+      } else {
+        const mySnap = await firebase.get(firebase.ref(firebase.database, `deviceAssignments/${uid}`));
+        assignments = { [uid]: mySnap.exists() ? mySnap.val() : {} };
+      }
+      let entries = Object.entries(all || {});
+      if (!isOwner) {
+        const my = assignments[uid] || {};
+        entries = entries.filter(([k]) => !!my[k]);
+      }
+      const countEl = document.getElementById('navDeviceCount'); if (countEl) countEl.textContent = String(entries.length);
+      if (!entries.length) { deviceList.innerHTML = '<div class="muted-cell" style="padding:16px">Belum ada alat. '+(canManage?'Klik "Tambah alat".':'Hubungi owner untuk menambahkan alat.')+'</div>'; return; }
+      // build assignee labels
+      const assigneeMap = {};
+      Object.entries(assignments).forEach(([uid, devs]) => { Object.keys(devs||{}).forEach(k => { (assigneeMap[k]=assigneeMap[k]||[]).push(uid); }); });
+      // resolve usernames for assignees
+      const uidNames = {};
+      for (const uid of [...new Set(Object.values(assigneeMap).flat())]) {
+        try { const us = await firebase.get(firebase.ref(firebase.database, `users/${uid}/username`)); uidNames[uid] = us.exists()?us.val():uid.slice(0,6); } catch { uidNames[uid]=uid.slice(0,6); }
+      }
+      deviceList.innerHTML = entries.map(([key, d]) => {
+        const names = (assigneeMap[key]||[]).map(uid=>uidNames[uid]||uid.slice(0,6));
+        const badge = names.length ? names.join(', ') : 'Belum ditugaskan';
+        return `<div class="device-row" data-key="${escapeHtml(key)}">
+          <div class="device-row-main">
+            <div class="device-row-icon">🔥</div>
+            <div class="device-row-info">
+              <b>${escapeHtml(d.name||'Alat')}</b>
+              <small>${escapeHtml((d.description||d.url||'').slice(0,70))}</small>
+              <div class="assign-badge">👤 ${escapeHtml(badge)}</div>
+            </div>
+          </div>
+          <div class="device-row-actions">
+            ${canManage ? `<button class="outline small-btn assign-btn" data-key="${escapeHtml(key)}">Tugaskan</button>
+            <button class="outline small-btn edit-btn" data-key="${escapeHtml(key)}">Edit</button>
+            <button class="outline small-btn danger delete-btn" data-key="${escapeHtml(key)}">Hapus</button>` : `<span class="muted-small">${escapeHtml(badge)}</span>`}
+          </div>
+        </div>`;
+      }).join('');
+
+      // wire actions
+      deviceList.querySelectorAll('.edit-btn').forEach(btn => btn.addEventListener('click', () => {
+        const key = btn.dataset.key; openDeviceModal(all[key], key);
+      }));
+      deviceList.querySelectorAll('.delete-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const key = btn.dataset.key; const dev = all[key];
+        const modal = document.createElement('div'); modal.className='modal show';
+        modal.innerHTML = `<div><small>HAPUS PERANGKAT</small><h2>Hapus alat?</h2><p class="delete-confirmation">Yakin ingin menghapus ${escapeHtml(dev?.name||'alat ini')}? Penugasan admin juga akan dihapus.</p><div class="modal-actions"><button class="outline" id="delNo">Tidak</button><button class="primary danger-btn" id="delYes">Ya, hapus</button></div></div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('#delNo').onclick = ()=>modal.remove();
+        modal.addEventListener('click', (e)=>{ if(e.target===modal) modal.remove(); });
+        modal.querySelector('#delYes').onclick = async () => {
+          try {
+            const { firebase } = await requireOwner();
+            await firebase.remove(firebase.ref(firebase.database, `deviceLinks/${key}`));
+            const assignsSnap = await firebase.get(firebase.ref(firebase.database, 'deviceAssignments'));
+            if (assignsSnap.exists()) {
+              const updates = {}; Object.keys(assignsSnap.val()||{}).forEach(uid => { updates[`deviceAssignments/${uid}/${key}`]=null; });
+              if (Object.keys(updates).length) await firebase.update(firebase.ref(firebase.database), updates);
+            }
+            modal.remove(); showToast('Alat dihapus.'); renderDeviceList();
+          } catch(e) { console.error(e); showToast(e.message || 'Gagal menghapus alat.'); }
+        };
+      }));
+      deviceList.querySelectorAll('.assign-btn').forEach(btn => btn.addEventListener('click', () => openAssignModal(btn.dataset.key, all[btn.dataset.key], assignments)));
+    } catch (e) { console.error(e); deviceList.innerHTML = '<div class="muted-cell" style="padding:16px">Gagal memuat daftar alat.</div>'; }
+  }
+
+  async function openAssignModal(deviceKey, device, assignments) {
+    const s = await sessionReady; if (!s) return;
+    const { firebase } = s;
+    const modal = document.createElement('div'); modal.className='modal show';
+    modal.innerHTML = `<div><small>TUGASKAN ALAT</small><h2>Tugaskan ${escapeHtml(device?.name||'alat')}</h2>
+      <p>Pilih admin yang boleh mengakses alat ini. (Owner selalu bisa akses semua alat.)</p>
+      <div id="assignList" class="assign-list"><div class="muted-cell">Memuat user...</div></div>
+      <div class="modal-actions"><button class="outline" id="assignClose">Tutup</button></div></div>`;
+    document.body.appendChild(modal);
+    modal.querySelector('#assignClose').onclick = ()=>modal.remove();
+    modal.addEventListener('click', (e)=>{ if(e.target===modal) modal.remove(); });
+    try {
+      const usersSnap = await firebase.get(firebase.ref(firebase.database, 'users'));
+      const users = usersSnap.exists() ? usersSnap.val() : {};
+      const admins = Object.entries(users).filter(([uid,u]) => (u.role === 'admin' || u.role === 'user') && u.role !== 'owner');
+      const list = modal.querySelector('#assignList');
+      if (!admins.length) { list.innerHTML = '<div class="muted-cell">Belum ada akun admin. Admin bisa daftar sendiri di halaman Daftar, lalu Owner ubah role-nya di Profil/Manajemen User.</div>'; return; }
+      list.innerHTML = admins.map(([uid,u]) => {
+        const checked = !!(assignments[uid] && assignments[uid][deviceKey]);
+        return `<label class="assign-row"><input type="checkbox" data-uid="${escapeHtml(uid)}" ${checked?'checked':''}> <span>${escapeHtml(u.username||u.email||uid)}</span> <small class="role-pill">${escapeHtml(u.role||'user')}</small></label>`;
+      }).join('');
+      list.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', async () => {
+        const uid = cb.dataset.uid;
+        try {
+          const { firebase } = await requireOwner();
+          if (cb.checked) {
+            await firebase.set(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`), true);
+          } else {
+            await firebase.remove(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`));
+          }
+          showToast(cb.checked ? 'Alat ditugaskan.' : 'Penugasan dicabut.');
+          renderDeviceList();
+        } catch(e) { console.error(e); showToast('Gagal mengubah penugasan.'); cb.checked = !cb.checked; }
+      }));
+    } catch(e) { console.error(e); modal.querySelector('#assignList').innerHTML = '<div class="muted-cell">Gagal memuat user.</div>'; }
+  }
+
+  // add/edit device
+  if (openAdd) openAdd.addEventListener('click', async () => {
+    try { await requireOwner(); openDeviceModal(null, null); } catch(e) { showToast(e.message); }
+  });
+  deviceModal?.querySelector('.close')?.addEventListener('click', closeModal);
+  deviceModal?.querySelector('[data-close]')?.addEventListener('click', closeModal);
+  deviceModal?.addEventListener('click', (e)=>{ if(e.target===deviceModal) closeModal(); });
+  deviceModal?.querySelector('#saveDeviceBtn')?.addEventListener('click', async () => {
+    const name = nameInput()?.value.trim(); const url = urlInput()?.value.trim();
+    const description = descInput()?.value.trim(); const tutorial = tutInput()?.value.trim(); const photo = photoInput()?.value.trim();
+    if (!name || !url) { showToast('Nama alat dan link Firebase wajib diisi.'); return; }
+    try {
+      const { firebase, user } = await requireOwner();
+      const key = editingKey || ('dev_' + Date.now());
+      const payload = { name, url, description, tutorial, photo, updatedAt: firebase.serverTimestamp(), updatedBy: user.uid };
+      await firebase.set(firebase.ref(firebase.database, `deviceLinks/${key}`), payload);
+      showToast(editingKey ? 'Alat diperbarui.' : 'Alat ditambahkan.');
+      closeModal(); renderDeviceList();
+    } catch(e) { console.error(e); showToast(e.message || 'Gagal menyimpan alat.'); }
+  });
+  // ---------- PROFILE / OWNER USER MANAGEMENT ----------
+  const userManageList = document.getElementById('userManageList');
+  async function renderUserManagement() {
+    if (!userManageList) return;
+    const s = await sessionReady; if (!s || !s.isOwner) { if (userManageList) userManageList.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola user.</div>'; return; }
+    const { firebase } = s;
+    userManageList.innerHTML = '<div class="muted-cell">Memuat user...</div>';
+    try {
+      const snap = await firebase.get(firebase.ref(firebase.database, 'users'));
+      const users = snap.exists() ? snap.val() : {};
+      const entries = Object.entries(users);
+      if (!entries.length) { userManageList.innerHTML = '<div class="muted-cell">Belum ada user.</div>'; return; }
+      userManageList.innerHTML = entries.map(([uid,u]) => {
+        const role = u.role || 'user';
+        const isSelf = uid === s.uid;
+        return `<div class="user-row">
+          <div class="user-row-info"><b>${escapeHtml(u.username || u.email || uid.slice(0,8))}</b><small>${escapeHtml(u.email||'')} ${isSelf?'<em>(Anda)</em>':''}</small></div>
+          <div class="user-row-actions">
+            <select class="role-select" data-uid="${escapeHtml(uid)}" ${isSelf?'disabled':''}>
+              <option value="admin" ${role==='admin'?'selected':''}>Admin</option>
+              <option value="user" ${role==='user'?'selected':''}>User</option>
+              <option value="owner" ${role==='owner'?'selected':''}>Owner</option>
+            </select>
+          </div>
+        </div>`;
+      }).join('');
+      userManageList.querySelectorAll('.role-select').forEach(sel => sel.addEventListener('change', async () => {
+        const uid = sel.dataset.uid; const newRole = sel.value;
+        if (newRole === 'owner') { showToast('Pemindahan owner tidak didukung dari sini.'); sel.value='admin'; return; }
+        try {
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { role: newRole });
+          showToast('Role diperbarui.');
+        } catch(e) { console.error(e); showToast('Gagal mengubah role.'); }
+      }));
+    } catch(e) { console.error(e); userManageList.innerHTML = '<div class="muted-cell">Gagal memuat user (cek rules Firebase).</div>'; }
+  }
+
+  // profile form (local display name / theme / language only)
+  const profileForm = document.querySelector(".profile-form");
+  if (profileForm) {
+    profileForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name')?.value.trim();
+      const email = document.getElementById('email')?.value.trim();
+      if (name) window.localStorage.setItem('htciUsername', name);
+      showToast('Profil disimpan (nama tampilan lokal).');
+      updateGreeting();
+      document.querySelectorAll('.user-mini').forEach((um)=>{ const label=um.querySelector(':scope > span'); if(label && name) label.childNodes[0].textContent = name; const av=um.querySelector(':scope > b'); if(av && name) av.textContent = name.slice(0,2).toUpperCase(); });
     });
   }
+  // theme setting buttons
+  document.querySelectorAll('.settings .theme').forEach((btn, i) => {
+    btn.addEventListener('click', () => applyTheme(i===0 ? 'light' : 'dark'));
+  });
+  const langSelect = document.querySelector('.settings select');
+  if (langSelect) { langSelect.value = savedLanguage; langSelect.addEventListener('change', () => { window.localStorage.setItem('htciLanguage', langSelect.value); showToast('Bahasa disimpan.'); }); }
+  const waToggle = document.querySelector('.settings input[type="checkbox"]');
+  if (waToggle) { const s = window.localStorage.getItem('htciWhatsappAlerts'); if (s!==null) waToggle.checked = s==='true'; waToggle.addEventListener('change', ()=>{ window.localStorage.setItem('htciWhatsappAlerts', String(waToggle.checked)); showToast(waToggle.checked?'Notifikasi WhatsApp aktif (simulasi).':'Notifikasi WhatsApp nonaktif.'); }); }
 
-  if (deviceList) {
-    deviceList.innerHTML =
-      '<div class="device-list-empty">Memuat alat dari Firebase...</div>';
-    loadDeviceLinks()
-      .then(async (deviceLinks) => {
-        const session = await sessionReady;
-        deviceList.innerHTML = "";
-        const entries = deviceLinks ? Object.entries(deviceLinks) : [];
-        if (!entries.length) {
-          deviceList.innerHTML =
-            '<div class="device-list-empty">Belum ada alat. Tambahkan link Firebase terlebih dahulu.</div>';
-          return;
+  // ---------- AUTH (login/register/guest) ----------
+  const authForm = document.querySelector("[data-auth-form]");
+  if (authForm) {
+    const mode = authForm.dataset.authForm;
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitButton = authForm.querySelector('button[type="submit"]');
+      const email = (document.getElementById('email')?.value || '').trim();
+      const password = document.getElementById('password')?.value || '';
+      const name = (document.getElementById('name')?.value || '').trim();
+      const confirm = document.getElementById('confirm')?.value || '';
+      if (!email || !password || (mode==='register' && (!name || !confirm))) { showToast('Lengkapi semua data terlebih dahulu.'); return; }
+      if (mode==='register' && password !== confirm) { showToast('Konfirmasi kata sandi tidak cocok.'); return; }
+      if (submitButton) submitButton.disabled = true;
+      try {
+        const firebase = await import('./firebase-config.js?v=3');
+        const username = email.includes('@') ? email.split('@')[0] : email;
+        const emailForAuth = email.includes('@') ? email : `${email.toLowerCase().replace(/[^a-z0-9._-]/g,'') || 'user'}@htci.local`;
+        if (mode === 'register') {
+          const cred = await firebase.createUserWithEmailAndPassword(firebase.auth, emailForAuth, password);
+          const uid = cred.user.uid;
+          // check owner
+          const ownerSnap = await firebase.get(firebase.ref(firebase.database, 'config/ownerUid'));
+          const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
+          let role = 'admin';
+          if (!ownerUid) {
+            await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid);
+            role = 'owner';
+          }
+          await firebase.set(firebase.ref(firebase.database, `users/${uid}`), { uid, username: name || username, email, role, createdAt: firebase.serverTimestamp(), lastLogin: firebase.serverTimestamp() });
+          window.localStorage.setItem('htciUsername', name || username);
+          showToast(role === 'owner' ? 'Akun owner berhasil dibuat.' : 'Akun admin berhasil dibuat. Minta owner untuk menugaskan alat.');
+        } else {
+          const cred = await firebase.signInWithEmailAndPassword(firebase.auth, emailForAuth, password);
+          const uid = cred.user.uid;
+          // ensure user record exists
+          const snap = await firebase.get(firebase.ref(firebase.database, `users/${uid}`));
+          const existing = snap.exists() ? snap.val() : {};
+          const ownerSnap = await firebase.get(firebase.ref(firebase.database, 'config/ownerUid'));
+          const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
+          let role = existing.role || 'admin';
+          if (!ownerUid) { await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid); role = 'owner'; }
+          else if (ownerUid === uid) role = 'owner';
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: existing.username || username, email: existing.email || email, role, lastLogin: firebase.serverTimestamp() });
+          window.localStorage.setItem('htciUsername', existing.username || username);
+          showToast('Berhasil masuk.');
         }
-        entries.forEach(([key, device]) => {
-          const row = document.createElement("div");
-          row.dataset.key = key;
-          row.innerHTML = `<b></b><small></small><button class="edit" type="button">Edit</button><button class="delete" type="button">Hapus</button>`;
-          row.querySelector("b").textContent = device.name || key;
-          row.querySelector("small").textContent =
-            device.url || "";
-          row.querySelectorAll("button").forEach(button => { button.hidden = !session?.isAdmin; });
-          deviceList.appendChild(row);
-        });
-      })
-      .catch((error) => {
-        console.error("Daftar alat Firebase gagal dimuat:", error);
-        deviceList.innerHTML =
-          '<div class="device-list-empty">Daftar alat Firebase tidak dapat dimuat.</div>';
-      });
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 500);
+      } catch (err) {
+        console.error(err);
+        const code = err?.code || '';
+        const map = { 'auth/invalid-credential':'Email/username atau kata sandi salah.', 'auth/user-not-found':'Akun tidak ditemukan.', 'auth/wrong-password':'Kata sandi salah.', 'auth/email-already-in-use':'Akun sudah terdaftar, silakan login.', 'auth/weak-password':'Kata sandi terlalu lemah (min 6 karakter).', 'auth/invalid-email':'Format email/username tidak valid.', 'auth/operation-not-allowed':'Metode login belum diaktifkan di Firebase Console (aktifkan Email/Password & Anonymous).' };
+        showToast(map[code] || 'Gagal masuk. Coba lagi.');
+        if (submitButton) submitButton.disabled = false;
+      }
+    });
   }
-
-  document.querySelectorAll('[data-action="toast"]').forEach((button) => {
-    button.addEventListener("click", () =>
-      showToast(button.dataset.message || "Perubahan berhasil disimpan"),
-    );
+  const guestBtn = document.getElementById('guestLoginBtn');
+  if (guestBtn) guestBtn.addEventListener('click', async () => {
+    guestBtn.disabled = true;
+    try {
+      const firebase = await import('./firebase-config.js?v=3');
+      await firebase.signInAnonymously(firebase.auth);
+      window.localStorage.setItem('htciUsername', 'Guest');
+      showToast('Masuk sebagai guest.');
+      setTimeout(()=> window.location.href='dashboard.html', 400);
+    } catch(e) { console.error(e); showToast('Gagal masuk guest. Aktifkan Anonymous Auth di Firebase Console.'); guestBtn.disabled=false; }
   });
 
-  document.querySelectorAll(".help-card button").forEach((button) => {
-    button.addEventListener("click", () =>
-      window.open("https://wa.me/+62895360799127", "_blank", "noopener"),
-    );
+  // ---------- INIT ----------
+  if (currentPage === 'dashboard.html') initDashboard();
+  if (currentPage === 'devices.html') renderDeviceList();
+  if (currentPage === 'profile.html') { sessionReady.then(s => { 
+    const roleInfo = document.getElementById('roleInfo'); if (roleInfo && s) roleInfo.textContent = roleLabel(s.role); 
+    const nameInput = document.getElementById('name'); if (nameInput && s) nameInput.value = s.profile?.username || window.localStorage.getItem('htciUsername') || ''; 
+    const emailInput = document.getElementById('email'); if (emailInput && s) emailInput.value = s.profile?.email || s.user?.email || (s.isGuest ? 'guest (tanpa email)' : ''); 
+    if (s?.isOwner) renderUserManagement(); 
+    else { const um = document.getElementById('userManageList'); if (um) um.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola user.</div>'; }
+  }); }
+
+  // delegated toast buttons
+  document.body.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action="toast"]');
+    if (t) { showToast(t.dataset.message || 'Info'); }
   });
-
-  function getFirebaseMessage(code) {
-    if (!code) {
-      return "Firebase belum terhubung. Jalankan aplikasi melalui server lokal.";
-    }
-    const messages = {
-      "auth/invalid-credential": "Akun atau kata sandi salah. Jika mendaftar dengan email, masukkan email lengkap.",
-      "auth/user-not-found": "Akun belum terdaftar. Gunakan email lengkap yang dipakai saat daftar.",
-      "auth/wrong-password": "Kata sandi salah.",
-      "auth/email-already-in-use": "Email tersebut sudah terdaftar.",
-      "auth/invalid-email": "Format email tidak valid.",
-      "auth/weak-password": "Kata sandi minimal 6 karakter.",
-      "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
-      "auth/operation-not-allowed": "Login email belum diaktifkan di Firebase.",
-      "auth/unauthorized-domain": "Domain situs belum diizinkan di Firebase Authentication.",
-      "auth/network-request-failed":
-        "Firebase tidak dapat dijangkau. Cek koneksi internet atau pemblokir jaringan.",
-      "auth/api-key-not-valid.-please-pass-a-valid-api-key.":
-        "API key Firebase tidak valid.",
-      "auth/app-not-authorized": "Aplikasi ini belum diizinkan oleh Firebase.",
-    };
-    return (
-      messages[code] || "Terjadi kesalahan. Periksa koneksi dan coba lagi."
-    );
-  }
-
-  async function saveLogin(firebase, user, username) {
-    const loginData = {
-      username,
-      uid: user.uid,
-      lastLogin: firebase.serverTimestamp(),
-    };
-    await firebase.update(
-      firebase.ref(firebase.database, `users/${user.uid}`),
-      loginData,
-    );
-    await firebase.set(
-      firebase.push(
-        firebase.ref(firebase.database, `loginHistory/${user.uid}`),
-      ),
-      loginData,
-    );
-  }
 });

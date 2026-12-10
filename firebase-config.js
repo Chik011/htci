@@ -2,6 +2,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  onAuthStateChanged,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -13,6 +15,7 @@ import {
   onValue,
   set,
   push,
+  remove,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
@@ -37,7 +40,10 @@ export {
   database,
   get,
   update,
+  remove,
   createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
   ref,

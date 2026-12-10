@@ -5,133 +5,77 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kelola Alat | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261026-font1" />
+    <link rel="stylesheet" href="styles.css?v=20261030a" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="dashboard.html"
-          ><b>TG</b> Thermo<span>Guard</span></a
-        ><small class="workspace-label">WORKSPACE</small>
+        <a class="brand" href="dashboard.html"><b>TG</b> Thermo<span>Guard</span></a>
+        <small class="workspace-label">WORKSPACE</small>
         <nav>
-          <a class="nav-item" href="dashboard.html">⌂ &nbsp; Beranda</a
-          ><a class="nav-item active" href="devices.html"
-            >▦ &nbsp; Kelola Alat <i>3</i></a
-          ><a class="nav-item" href="profile.html">◎ &nbsp; Profil</a>
+          <a class="nav-item" href="dashboard.html">⌂ &nbsp; Beranda</a>
+          <a class="nav-item active" href="devices.html">▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="profile.html">◎ &nbsp; Profil</a>
         </nav>
         <div class="sidebar-foot">
           <div class="help-card">
-            <b>Butuh bantuan?</b><small>Hubungi tim teknis kami</small
-            ><button
-              data-action="toast"
-              data-message="Tim teknis akan segera menghubungi Anda"
-            >
-              Hubungi kami →
-            </button>
+            <b>Butuh bantuan?</b><small>Hubungi tim teknis kami</small>
+            <button data-action="toast" data-message="Tim teknis akan segera menghubungi Anda">Hubungi kami →</button>
           </div>
           <div class="user-mini">
-            <b>AR</b><span>Andi Rahman<small>Administrator</small></span
-            ><button data-action="logout">↪</button>
+            <b>AR</b><span>Andi Rahman<small>Administrator</small></span>
+            <button data-action="logout">↪</button>
           </div>
         </div>
       </aside>
       <main class="main">
         <header>
-          <span>Workspace &nbsp;/&nbsp; <b>Kelola Alat</b></span
-          ><span class="live">● &nbsp;Data live &nbsp; <b>AR</b></span>
+          <span>Workspace &nbsp;/&nbsp; <b>Kelola alat</b></span>
+          <div class="header-right">
+            <button class="icon-btn" id="themeToggle" title="Ganti tema">◐</button>
+            <span class="live">● &nbsp;Data live &nbsp; <b>AR</b></span>
+          </div>
         </header>
         <section class="page active">
-          <div class="heading">
+          <div class="heading row">
             <div>
-              <small>KONFIGURASI PERANGKAT</small>
+              <small>MANAGEMENT</small>
               <h1>Kelola alat</h1>
-              <p>Daftar perangkat IoT yang terhubung. Penambahan alat dikelola oleh admin.</p>
+              <p>Owner dapat menambah, mengedit, menghapus, dan menugaskan alat ke admin. Admin hanya melihat alat yang ditugaskan.</p>
             </div>
-            <button
-              class="primary"
-              data-admin-only hidden
-              data-action="toast"
-              data-message="Form tambah alat dibuka"
-            >
-              ＋ &nbsp;Tambah alat
-            </button>
+            <button class="primary" id="openAddDevice" data-owner-only>+ &nbsp; Tambah alat</button>
           </div>
+
           <div class="toolbar">
-            ⌕ <input placeholder="Cari nama atau ID alat..." />
+            <input id="deviceSearch" placeholder="🔍  Cari nama alat..." />
+            <span class="muted-small">Total alat dikelola oleh Owner</span>
           </div>
-          <div class="device-list">
-            <div>
-              <b>♨ &nbsp; Insinerator Utama</b
-              ><small>TG-2401-A</small
-              ><button
-                class="edit" hidden
-                data-action="toast"
-                data-message="Mode edit alat dibuka"
-              >
-                Edit</button
-              ><button
-                class="delete" hidden
-                data-action="toast"
-                data-message="Alat berhasil dihapus"
-              >
-                Hapus
-              </button>
-            </div>
-            <div>
-              <b>▦ &nbsp; Boiler Produksi</b
-              ><small>TG-2401-B</small
-              ><button
-                class="edit" hidden
-                data-action="toast"
-                data-message="Mode edit alat dibuka"
-              >
-                Edit</button
-              ><button
-                class="delete" hidden
-                data-action="toast"
-                data-message="Alat berhasil dihapus"
-              >
-                Hapus
-              </button>
-            </div>
-            <div>
-              <b>♨ &nbsp; Furnace Laboratorium</b
-              ><small>TG-2401-C</small
-              ><button
-                class="edit" hidden
-                data-action="toast"
-                data-message="Mode edit alat dibuka"
-              >
-                Edit</button
-              ><button
-                class="delete" hidden
-                data-action="toast"
-                data-message="Alat berhasil dihapus"
-              >
-                Hapus
-              </button>
-            </div>
-            <div>
-              <b>♨ &nbsp; Dryer Cadangan</b><small>TG-2401-D</small
-              ><button
-                class="edit" hidden
-                data-action="toast"
-                data-message="Alat berhasil dihapus"
-              >
-                Edit</button
-              ><button
-                class="delete" hidden
-                data-action="toast"
-                data-message="Alat berhasil dihapus"
-              >
-                Hapus
-              </button>
-            </div>
+          <div class="device-list-card">
+            <div class="device-list-head"><span>NAMA ALAT</span><span>AKSI / PENUGASAN</span></div>
+            <div id="deviceList" class="device-list"></div>
           </div>
         </section>
       </main>
     </div>
+
+    <div class="modal device-modal" id="deviceModal">
+      <div class="modal-card">
+        <button class="close" data-close type="button">×</button>
+        <small>TAMBAHKAN ALAT</small>
+        <h2>Tambah alat baru</h2>
+        <label>Nama alat<input id="deviceName" type="text" placeholder="Contoh: Incinerator A" /></label>
+        <label>Link Firebase / API monitoring<input id="firebaseApi" type="text" placeholder="https://.../HTC_Incinerator/monitoring.json" /></label>
+        <label>Deskripsi / informasi alat<textarea id="deviceDesc" rows="3" placeholder="Contoh: Alat pembakaran sampah medis, kapasitas 50kg, lokasi gedung B."></textarea></label>
+        <label>Tutorial penggunaan<textarea id="deviceTutorial" rows="4" placeholder="Langkah 1: ...&#10;Langkah 2: ..."></textarea></label>
+        <label>Foto alat (URL gambar, opsional)<input id="devicePhoto" type="text" placeholder="https://.../foto-alat.jpg" /></label>
+        <div class="modal-actions">
+          <button class="outline" data-close type="button">Batal</button>
+          <button class="primary" id="saveDeviceBtn" type="button">Simpan</button>
+        </div>
+      </div>
+    </div>
+
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261026-font1"></script>
+    <script src="app.js?v=20261030a"></script>
   </body>
 </html>

@@ -2,36 +2,57 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "config": {
+      "ownerUid": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && auth.uid === newData.val()) || (data.exists() && auth.uid === data.val()))",
+        ".validate": "newData.isString() && newData.val().length > 10"
+      }
+    },
     "users": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
       "$uid": {
-        ".read": "(auth != null && auth.uid === $uid) || (auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin'))",
-        "username": {
-          ".write": "(auth != null && auth.uid === $uid) || (auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin'))"
-        },
-        "uid": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.val() === auth.uid"
-        },
-        "lastLogin": {
-          ".write": "auth != null && auth.uid === $uid"
-        },
+        ".read": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner') || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".write": "auth != null && auth.uid === $uid",
+        "username": { ".validate": "newData.isString()" },
+        "uid": { ".validate": "newData.val() === $uid" },
         "role": {
-          ".write": "auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin')",
-          ".validate": "newData.val() === 'admin' || newData.val() === 'user'"
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
+          ".validate": "newData.val() === 'owner' || newData.val() === 'admin' || newData.val() === 'user'"
         },
+        "lastLogin": { ".write": "auth != null && auth.uid === $uid" },
+        "email": { ".validate": "newData.isString()" },
+        "createdAt": { },
         "api": {
-          ".write": "auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin')"
+          ".read": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner')",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'"
         }
       }
     },
     "deviceLinks": {
       ".read": "auth != null",
-      ".write": "auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin')"
+      "$key": {
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
+        ".validate": "newData.hasChildren(['name','url'])"
+      }
+    },
+    "deviceAssignments": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
+      "$uid": {
+        ".read": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner')",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'"
+      }
     },
     "loginHistory": {
       "$uid": {
-        ".read": "(auth != null && auth.uid === $uid) || (auth != null && (auth.token.admin === true || root.child('users').child(auth.uid).child('role').val() === 'admin'))",
+        ".read": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner')",
         ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "burnHistory": {
+      "$deviceKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
       }
     }
   }

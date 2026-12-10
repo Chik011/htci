@@ -5,60 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Daftar | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261021-labels3" />
+    <link rel="stylesheet" href="styles.css?v=20261030a" />
   </head>
   <body class="auth-page">
     <main class="auth-layout">
       <section class="auth-intro">
-        <a class="brand" href="index.html"
-          ><b>TG</b> Thermo<span>Guard</span></a
-        >
+        <a class="brand" href="index.html"><b>TG</b> Thermo<span>Guard</span></a>
         <div class="intro-copy">
           <p class="eyebrow">MULAI SEKARANG</p>
           <h1>Satu ruang kerja<br /><em>untuk semua alat.</em></h1>
+          <p class="intro-sub">Daftar sebagai admin. Owner akan menugaskan alat yang boleh kamu kelola.</p>
         </div>
       </section>
       <section class="auth-panel">
         <div class="auth-form-wrap">
           <p class="eyebrow">BUAT AKUN BARU</p>
-          <h2>Daftar workspace</h2>
-          <p class="form-description">
-            Buat akun untuk mulai mengelola perangkat.
-          </p>
+          <h2>Daftar akun admin</h2>
+          <p class="form-description">Akun pertama yang dibuat otomatis menjadi <b>Owner</b>. Akun berikutnya menjadi <b>Admin</b>.</p>
           <form data-auth-form="register">
-            <label for="name">Nama lengkap</label
-            ><input
-              id="name"
-              type="text"
-              placeholder="Nama Anda"
-              required
-            /><label for="register-email">Email</label
-            ><input
-              id="register-email"
-              type="email"
-              placeholder="nama@gmail.com"
-              required
-            /><label for="register-password">Kata sandi</label
-            ><input
-              id="register-password"
-              type="password"
-              placeholder="Minimal 6 karakter"
-              minlength="6"
-              required
-            /><button class="primary auth-submit" type="submit">
-              Buat akun <span>→</span>
-            </button>
+            <label for="name">Nama lengkap</label>
+            <input id="name" type="text" placeholder="Nama Anda" required />
+            <label for="email">Username atau Email</label>
+            <input id="email" type="text" placeholder="nama atau email@contoh.com" required />
+            <label for="password">Kata sandi</label>
+            <input id="password" type="password" autocomplete="new-password" placeholder="Min. 6 karakter" required />
+            <label for="confirm">Konfirmasi kata sandi</label>
+            <input id="confirm" type="password" autocomplete="new-password" placeholder="Ulangi kata sandi" required />
+            <button class="primary auth-submit" type="submit">Buat akun <span>→</span></button>
           </form>
-          <p class="auth-switch">
-            Sudah punya akun? <a href="login.html">Masuk di sini</a>
-          </p>
+          <p class="auth-switch">Sudah punya akun? <a href="login.html">Masuk di sini</a></p>
         </div>
-        <small class="auth-footer"
-          >Dengan mendaftar, Anda menyetujui ketentuan penggunaan HTCI.</small
-        >
+        <small class="auth-footer">© 2026 HTCI · Sistem monitoring Pembakaran</small>
       </section>
     </main>
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261021-greeting4"></script>
+    <script src="app.js?v=20261030a"></script>
   </body>
 </html>
