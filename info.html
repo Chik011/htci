@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Info & Tutorial | HTCI</title>
+    <link rel="icon" type="image/png" href="img/sgllogo.png" />
+    <link rel="stylesheet" href="styles.css?v=20261030c" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="dashboard.html"><b>TG</b> Thermo<span>Guard</span></a>
+        <small class="workspace-label">WORKSPACE</small>
+        <nav>
+          <a class="nav-item" href="dashboard.html">⌂ &nbsp; Beranda</a>
+          <a class="nav-item" href="devices.html" data-guest-hide-nav>▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item active" href="info.html">ℹ &nbsp; Info & Tutorial</a>
+          <a class="nav-item" href="members.html" data-owner-only>👥 &nbsp; Kelola Member</a>
+          <a class="nav-item" href="profile.html">◎ &nbsp; Profil</a>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="help-card">
+            <b>Butuh bantuan?</b><small>Hubungi tim teknis kami</small>
+            <button data-action="toast" data-message="Tim teknis akan segera menghubungi Anda">Hubungi kami →</button>
+          </div>
+          <div class="user-mini">
+            <b>AR</b><span>Andi Rahman<small>Administrator</small></span>
+            <button data-action="logout">↪</button>
+          </div>
+        </div>
+      </aside>
+      <main class="main">
+        <header>
+          <span>Workspace &nbsp;/&nbsp; <b>Info & Tutorial</b></span>
+          <div class="header-right">
+            <button class="icon-btn" id="themeToggle" title="Ganti tema">◐</button>
+            <span class="live">● &nbsp;Data live &nbsp; <b>AR</b></span>
+          </div>
+        </header>
+        <section class="page active">
+          <div class="heading row">
+            <div>
+              <small>PANDUAN</small>
+              <h1>Info alat & tutorial</h1>
+              <p>Lihat deskripsi alat, tutorial penggunaan, dan informasi penting tiap alat.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><h2>Daftar Alat</h2><span class="muted-small">Pilih alat untuk melihat detail.</span></div>
+            <div id="infoDeviceList" class="info-device-list">
+              <div class="muted-cell">Memuat alat...</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="app.js?v=20261030c"></script>
+  </body>
+</html>

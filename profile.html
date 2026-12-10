@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Profil | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261030a" />
+    <link rel="stylesheet" href="styles.css?v=20261030c" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,9 @@
         <small class="workspace-label">WORKSPACE</small>
         <nav>
           <a class="nav-item" href="dashboard.html">⌂ &nbsp; Beranda</a>
-          <a class="nav-item" href="devices.html">▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="devices.html" data-guest-hide-nav>▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="info.html">ℹ &nbsp; Info & Tutorial</a>
+          <a class="nav-item" href="members.html" data-owner-only>👥 &nbsp; Kelola Member</a>
           <a class="nav-item active" href="profile.html">◎ &nbsp; Profil</a>
         </nav>
         <div class="sidebar-foot">
@@ -41,7 +43,7 @@
             <div>
               <small>AKUN</small>
               <h1>Profil</h1>
-              <p>Atur profil dan preferensi tampilan. Owner juga bisa mengatur role user.</p>
+              <p>Atur profil dan preferensi tampilan akun Anda.</p>
             </div>
             <button class="primary" form="profileForm" type="submit">Simpan perubahan</button>
           </div>
@@ -52,8 +54,7 @@
               <div class="card-title"><h2>Informasi profil</h2><span class="role-pill" id="roleInfo">-</span></div>
               <form class="profile-form" id="profileForm">
                 <label>Nama tampilan<input id="name" type="text" placeholder="Nama Anda" /></label>
-                <label>Email / Username<input id="email" type="text" placeholder="email" /></label>
-                <label>Nomor WhatsApp<input type="text" placeholder="+62 812-3456-7890" /></label>
+                <label>Username<input id="email" type="text" placeholder="Username" /></label>
               </form>
               <p class="muted-small" style="margin-top:10px">Catatan: nama tampilan disimpan lokal di browser ini. Role & akses alat dikelola lewat Firebase.</p>
             </article>
@@ -67,8 +68,9 @@
           </div>
 
           <div class="card" data-owner-only style="margin-top:20px">
-            <div class="card-title"><h2>Manajemen User (Owner)</h2><span class="muted-small">Atur role admin/user. Tugaskan alat di menu Kelola Alat.</span></div>
-            <div id="userManageList" class="user-manage-list"></div>
+            <div class="card-title"><h2>Kelola Member</h2><span class="muted-small">Kelola akun dipindah ke halaman terpisah.</span></div>
+            <p class="muted-small">Buka menu <b>Kelola Member</b> di sidebar untuk menambah akun, melihat username/password, dan mengatur role.</p>
+            <a class="primary" href="members.html" style="display:inline-block;text-decoration:none;margin-top:10px">Buka Kelola Member</a>
           </div>
 
           <div class="card" style="margin-top:20px">
@@ -84,6 +86,6 @@
       </main>
     </div>
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261030a"></script>
+    <script src="app.js?v=20261030c"></script>
   </body>
 </html>

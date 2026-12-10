@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Beranda | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261030a" />
+    <link rel="stylesheet" href="styles.css?v=20261030c" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,9 @@
         <small class="workspace-label">WORKSPACE</small>
         <nav>
           <a class="nav-item active" href="dashboard.html">⌂ &nbsp; Beranda</a>
-          <a class="nav-item" href="devices.html">▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="devices.html" data-guest-hide-nav>▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="info.html">ℹ &nbsp; Info & Tutorial</a>
+          <a class="nav-item" href="members.html" data-owner-only>👥 &nbsp; Kelola Member</a>
           <a class="nav-item" href="profile.html">◎ &nbsp; Profil</a>
         </nav>
         <div class="sidebar-foot">
@@ -105,6 +107,6 @@
       </main>
     </div>
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261030a"></script>
+    <script src="app.js?v=20261030c"></script>
   </body>
 </html>

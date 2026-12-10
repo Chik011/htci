@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.__htciToast = showToast;
 
   const currentPage = window.location.pathname.split("/").pop() || "index.html";
-  const protectedPages = ["dashboard.html", "devices.html", "profile.html"];
+  const protectedPages = ["dashboard.html", "devices.html", "profile.html", "members.html", "info.html"];
   const savedUsername = window.localStorage.getItem("htciUsername") || "";
   const savedTheme = window.localStorage.getItem("htciTheme") || "light";
   const savedLanguage = window.localStorage.getItem("htciLanguage") || "Bahasa Indonesia";
@@ -107,7 +107,8 @@ document.addEventListener("DOMContentLoaded", () => {
       firebase.get(firebase.ref(firebase.database, "config/ownerUid")).catch(() => ({ exists:()=>false, val:()=>null })),
     ]);
     const profile = profileSnap.val() || {};
-    let role = profile.role || (user.isAnonymous ? "guest" : "user");
+    let role = profile.role || (user.isAnonymous ? "guest" : "admin");
+    if (role === 'user') role = 'admin'; // normalize legacy role
     const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
     if (!ownerUid && !user.isAnonymous) {
       try {
@@ -139,6 +140,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("header .live b").forEach(b=> b.textContent = initials);
     document.querySelectorAll("[data-owner-only]").forEach(el => el.hidden = !session.isOwner);
     document.querySelectorAll("[data-admin-only]").forEach(el => el.hidden = !(session.isOwner || session.isAdmin));
+    // guest: hide kelola alat/member pages
+    if (session.isGuest) {
+      document.querySelectorAll('[data-guest-hide-nav]').forEach(el => el.style.display = 'none');
+      if (currentPage === 'devices.html' || currentPage === 'members.html') { window.location.replace('dashboard.html'); return null; }
+    }
+    if (!session.isOwner && currentPage === 'members.html') { window.location.replace('dashboard.html'); return null; }
 
     // replace header live with profile link
     document.querySelectorAll("header .live").forEach((liveStatus) => {
@@ -445,18 +452,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       deviceList.innerHTML = entries.map(([key, d]) => {
         const names = (assigneeMap[key]||[]).map(uid=>uidNames[uid]||uid.slice(0,6));
-        const badge = names.length ? names.join(', ') : 'Belum ditugaskan';
+        const badge = names.length ? names.join(', ') : 'Belum ada pengguna';
         return `<div class="device-row" data-key="${escapeHtml(key)}">
           <div class="device-row-main">
-            <div class="device-row-icon">🔥</div>
             <div class="device-row-info">
               <b>${escapeHtml(d.name||'Alat')}</b>
               <small>${escapeHtml((d.description||d.url||'').slice(0,70))}</small>
-              <div class="assign-badge">👤 ${escapeHtml(badge)}</div>
+              <div class="assign-badge">Pengguna: ${escapeHtml(badge)}</div>
             </div>
           </div>
           <div class="device-row-actions">
-            ${canManage ? `<button class="outline small-btn assign-btn" data-key="${escapeHtml(key)}">Tugaskan</button>
+            ${canManage ? `<button class="outline small-btn assign-btn" data-key="${escapeHtml(key)}">+ Tambah pengguna</button>
             <button class="outline small-btn edit-btn" data-key="${escapeHtml(key)}">Edit</button>
             <button class="outline small-btn danger delete-btn" data-key="${escapeHtml(key)}">Hapus</button>` : `<span class="muted-small">${escapeHtml(badge)}</span>`}
           </div>
@@ -495,8 +501,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const s = await sessionReady; if (!s) return;
     const { firebase } = s;
     const modal = document.createElement('div'); modal.className='modal show';
-    modal.innerHTML = `<div><small>TUGASKAN ALAT</small><h2>Tugaskan ${escapeHtml(device?.name||'alat')}</h2>
-      <p>Pilih admin yang boleh mengakses alat ini. (Owner selalu bisa akses semua alat.)</p>
+    modal.innerHTML = `<div class="modal-card"><small>TAMBAH PENGGUNA ALAT</small><h2>${escapeHtml(device?.name||'Alat')}</h2>
+      <p>Pilih pengguna/admin yang boleh mengakses alat ini. Owner selalu bisa akses semua alat.</p>
+      <input id="assignSearchInput" class="assign-search" type="text" placeholder="Cari nama akun..." />
       <div id="assignList" class="assign-list"><div class="muted-cell">Memuat user...</div></div>
       <div class="modal-actions"><button class="outline" id="assignClose">Tutup</button></div></div>`;
     document.body.appendChild(modal);
@@ -505,26 +512,32 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const usersSnap = await firebase.get(firebase.ref(firebase.database, 'users'));
       const users = usersSnap.exists() ? usersSnap.val() : {};
-      const admins = Object.entries(users).filter(([uid,u]) => (u.role === 'admin' || u.role === 'user') && u.role !== 'owner');
+      const admins = Object.entries(users).filter(([uid,u]) => (u.role === 'admin' || u.role === 'user' || u.role === 'guest') && u.role !== 'owner');
       const list = modal.querySelector('#assignList');
-      if (!admins.length) { list.innerHTML = '<div class="muted-cell">Belum ada akun admin. Admin bisa daftar sendiri di halaman Daftar, lalu Owner ubah role-nya di Profil/Manajemen User.</div>'; return; }
-      list.innerHTML = admins.map(([uid,u]) => {
-        const checked = !!(assignments[uid] && assignments[uid][deviceKey]);
-        return `<label class="assign-row"><input type="checkbox" data-uid="${escapeHtml(uid)}" ${checked?'checked':''}> <span>${escapeHtml(u.username||u.email||uid)}</span> <small class="role-pill">${escapeHtml(u.role||'user')}</small></label>`;
-      }).join('');
-      list.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', async () => {
-        const uid = cb.dataset.uid;
-        try {
-          const { firebase } = await requireOwner();
-          if (cb.checked) {
-            await firebase.set(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`), true);
-          } else {
-            await firebase.remove(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`));
-          }
-          showToast(cb.checked ? 'Alat ditugaskan.' : 'Penugasan dicabut.');
-          renderDeviceList();
-        } catch(e) { console.error(e); showToast('Gagal mengubah penugasan.'); cb.checked = !cb.checked; }
-      }));
+      const render = (q='') => {
+        const qq = q.toLowerCase().trim();
+        const filtered = admins.filter(([uid,u]) => (`${u.username||''} ${u.email||''} ${u.role||''}`).toLowerCase().includes(qq));
+        if (!filtered.length) { list.innerHTML = '<div class="muted-cell">Akun tidak ditemukan.</div>'; return; }
+        list.innerHTML = filtered.map(([uid,u]) => {
+          const checked = !!(assignments[uid] && assignments[uid][deviceKey]);
+          return `<label class="assign-row"><input type="checkbox" data-uid="${escapeHtml(uid)}" ${checked?'checked':''}> <span>${escapeHtml(u.username||u.email||uid)}</span> <small class="role-pill">${escapeHtml(u.role||'user')}</small></label>`;
+        }).join('');
+        list.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', async () => {
+          const uid = cb.dataset.uid;
+          try {
+            const { firebase } = await requireOwner();
+            if (cb.checked) await firebase.set(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`), true);
+            else await firebase.remove(firebase.ref(firebase.database, `deviceAssignments/${uid}/${deviceKey}`));
+            // update local assignments snapshot
+            if (!assignments[uid]) assignments[uid] = {};
+            if (cb.checked) assignments[uid][deviceKey] = true; else delete assignments[uid][deviceKey];
+            showToast(cb.checked ? 'Pengguna ditambahkan ke alat.' : 'Akses pengguna dicabut.');
+            renderDeviceList();
+          } catch(e) { console.error(e); showToast('Gagal mengubah penugasan.'); cb.checked = !cb.checked; }
+        }));
+      };
+      if (!admins.length) { list.innerHTML = '<div class="muted-cell">Belum ada akun admin/user. Tambahkan akun di Profil > Kelola Member.</div>'; }
+      else { render(''); modal.querySelector('#assignSearchInput').addEventListener('input', (e)=>render(e.target.value)); }
     } catch(e) { console.error(e); modal.querySelector('#assignList').innerHTML = '<div class="muted-cell">Gagal memuat user.</div>'; }
   }
 
@@ -552,37 +565,95 @@ document.addEventListener("DOMContentLoaded", () => {
   const userManageList = document.getElementById('userManageList');
   async function renderUserManagement() {
     if (!userManageList) return;
-    const s = await sessionReady; if (!s || !s.isOwner) { if (userManageList) userManageList.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola user.</div>'; return; }
+    const s = await sessionReady; if (!s || !s.isOwner) { if (userManageList) userManageList.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola member.</div>'; return; }
     const { firebase } = s;
-    userManageList.innerHTML = '<div class="muted-cell">Memuat user...</div>';
+    userManageList.innerHTML = '<div class="muted-cell">Memuat member...</div>';
     try {
       const snap = await firebase.get(firebase.ref(firebase.database, 'users'));
       const users = snap.exists() ? snap.val() : {};
-      const entries = Object.entries(users);
-      if (!entries.length) { userManageList.innerHTML = '<div class="muted-cell">Belum ada user.</div>'; return; }
-      userManageList.innerHTML = entries.map(([uid,u]) => {
-        const role = u.role || 'user';
-        const isSelf = uid === s.uid;
-        return `<div class="user-row">
-          <div class="user-row-info"><b>${escapeHtml(u.username || u.email || uid.slice(0,8))}</b><small>${escapeHtml(u.email||'')} ${isSelf?'<em>(Anda)</em>':''}</small></div>
-          <div class="user-row-actions">
-            <select class="role-select" data-uid="${escapeHtml(uid)}" ${isSelf?'disabled':''}>
-              <option value="admin" ${role==='admin'?'selected':''}>Admin</option>
-              <option value="user" ${role==='user'?'selected':''}>User</option>
-              <option value="owner" ${role==='owner'?'selected':''}>Owner</option>
-            </select>
-          </div>
-        </div>`;
-      }).join('');
-      userManageList.querySelectorAll('.role-select').forEach(sel => sel.addEventListener('change', async () => {
-        const uid = sel.dataset.uid; const newRole = sel.value;
-        if (newRole === 'owner') { showToast('Pemindahan owner tidak didukung dari sini.'); sel.value='admin'; return; }
-        try {
-          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { role: newRole });
-          showToast('Role diperbarui.');
-        } catch(e) { console.error(e); showToast('Gagal mengubah role.'); }
-      }));
-    } catch(e) { console.error(e); userManageList.innerHTML = '<div class="muted-cell">Gagal memuat user (cek rules Firebase).</div>'; }
+      const entries = Object.entries(users).sort((a,b)=> (a[1].role==='owner'?-1:0) - (b[1].role==='owner'?-1:0));
+      const render = (q='') => {
+        const qq = q.toLowerCase().trim();
+        const filtered = entries.filter(([uid,u]) => (`${u.username||''} ${u.role||''} ${u.password||''}`).toLowerCase().includes(qq));
+        if (!filtered.length) { userManageList.innerHTML = '<div class="muted-cell">Member tidak ditemukan.</div>'; return; }
+        userManageList.innerHTML = filtered.map(([uid,u]) => {
+          const role = (u.role === 'user') ? 'admin' : (u.role || 'guest');
+          const isSelf = uid === s.uid;
+          const pw = u.password || (isSelf ? 'SGL2026' : '(tidak tersimpan)');
+          return `<div class="user-row">
+            <div class="user-row-info">
+              <b>${escapeHtml(u.username || uid.slice(0,8))}</b>
+              <small>Username: <span class="mono-inline">${escapeHtml(u.username||'-')}</span> &nbsp;|&nbsp; Password: <span class="mono-inline">${escapeHtml(pw)}</span> ${isSelf?'<em>(Anda)</em>':''}</small>
+            </div>
+            <div class="user-row-actions">
+              <select class="role-select" data-uid="${escapeHtml(uid)}" ${isSelf?'disabled':''}>
+                <option value="admin" ${role==='admin'?'selected':''}>Admin</option>
+                <option value="guest" ${role==='guest'?'selected':''}>Guest</option>
+                ${role==='owner' ? '<option value="owner" selected>Owner</option>' : ''}
+              </select>
+              ${!isSelf ? `<button class="outline small-btn danger delete-user-btn" data-uid="${escapeHtml(uid)}">Hapus</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        userManageList.querySelectorAll('.role-select').forEach(sel => sel.addEventListener('change', async () => {
+          const uid = sel.dataset.uid; const newRole = sel.value;
+          if (newRole === 'owner') { showToast('Pemindahan owner tidak didukung dari sini.'); render(document.getElementById('memberSearchInput')?.value||''); return; }
+          try { await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { role: newRole }); users[uid].role = newRole; showToast('Role diperbarui.'); }
+          catch(e) { console.error(e); showToast('Gagal mengubah role.'); }
+        }));
+        userManageList.querySelectorAll('.delete-user-btn').forEach(btn => btn.addEventListener('click', async () => {
+          const uid = btn.dataset.uid; const u = users[uid] || {};
+          if (!confirm(`Hapus akun ${u.username||uid} dari daftar member?`)) return;
+          try {
+            await firebase.remove(firebase.ref(firebase.database, `users/${uid}`));
+            await firebase.remove(firebase.ref(firebase.database, `deviceAssignments/${uid}`));
+            showToast('Member dihapus dari database.');
+            renderUserManagement();
+          } catch(e) { console.error(e); showToast('Gagal menghapus member.'); }
+        }));
+      };
+      render('');
+      const search = document.getElementById('memberSearchInput');
+      if (search && !search.dataset.bound) { search.dataset.bound='1'; search.addEventListener('input', (e)=>render(e.target.value)); }
+      // bind add member form
+      const addBtn = document.getElementById('addMemberBtn');
+      if (addBtn && !addBtn.dataset.bound) {
+        addBtn.dataset.bound='1';
+        addBtn.addEventListener('click', async () => {
+          const name = document.getElementById('newMemberName')?.value.trim();
+          const username = (document.getElementById('newMemberEmail')?.value || '').trim(); // field repurposed as username
+          const pass = document.getElementById('newMemberPass')?.value || '';
+          const role = document.getElementById('newMemberRole')?.value || 'admin';
+          if (!name || !username || !pass) { showToast('Lengkapi nama, username, dan password member.'); return; }
+          if (pass.length < 6) { showToast('Password minimal 6 karakter.'); return; }
+          addBtn.disabled = true;
+          try {
+            const ownerSession = await requireOwner();
+            const { firebase } = ownerSession;
+            const { initializeApp, deleteApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+            const { getAuth, createUserWithEmailAndPassword, signOut: signOut2 } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+            const { getDatabase, ref: ref2, set: set2, serverTimestamp: st2 } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+            const secondary = initializeApp(firebase.auth.app.options, 'secondary-' + Date.now());
+            const secondaryAuth = getAuth(secondary);
+            const secondaryDb = getDatabase(secondary);
+            const unameClean = username.toLowerCase().replace(/[^a-z0-9._-]/g,'') || 'user';
+            const emailForAuth = username.includes('@') ? username : `${unameClean}@htci.local`;
+            const cred = await createUserWithEmailAndPassword(secondaryAuth, emailForAuth, pass);
+            const uid = cred.user.uid;
+            await set2(ref2(secondaryDb, `users/${uid}`), { uid, username: name || username, loginUsername: username, email: emailForAuth, role: 'admin', password: pass, createdAt: st2(), lastLogin: null });
+            if (role !== 'admin') {
+              await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { role });
+            }
+            await signOut2(secondaryAuth).catch(()=>{});
+            await deleteApp(secondary).catch(()=>{});
+            showToast('Akun member berhasil dibuat.');
+            document.getElementById('newMemberName').value=''; document.getElementById('newMemberEmail').value=''; document.getElementById('newMemberPass').value='';
+            renderUserManagement();
+          } catch(e) { console.error(e); const map={'auth/email-already-in-use':'Username sudah dipakai.','auth/weak-password':'Password terlalu lemah.','auth/invalid-email':'Format username tidak valid.','auth/operation-not-allowed':'Aktifkan Email/Password di Firebase Auth.'}; showToast(map[e.code] || ('Gagal menambah member: ' + (e.message||''))); }
+          addBtn.disabled = false;
+        });
+      }
+    } catch(e) { console.error(e); userManageList.innerHTML = '<div class="muted-cell">Gagal memuat member (cek rules Firebase).</div>'; }
   }
 
   // profile form (local display name / theme / language only)
@@ -629,7 +700,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const ensureOwnerRecord = async (uid, uname, mail) => {
           await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid);
-          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: uname || 'owner_SGL', email: mail || 'owner_SGL@htci.local', role: 'owner', lastLogin: firebase.serverTimestamp() });
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: uname || 'owner_SGL', loginUsername: 'owner_SGL', email: mail || 'owner_sgl@htci.local', role: 'owner', password: 'SGL2026', lastLogin: firebase.serverTimestamp() });
         };
 
         if (mode === 'register') {
@@ -642,8 +713,8 @@ document.addEventListener("DOMContentLoaded", () => {
           let role = 'admin';
           // only assign owner automatically if this is the designated owner account; otherwise admin
           if (!ownerUid && (name === 'owner_SGL' || username === 'owner_SGL')) { await ensureOwnerRecord(uid, name || username, email); role = 'owner'; }
-          await firebase.set(firebase.ref(firebase.database, `users/${uid}`), { uid, username: name || username, email, role, createdAt: firebase.serverTimestamp(), lastLogin: firebase.serverTimestamp() });
-          if (role === 'owner') await ensureOwnerRecord(uid, name || username, email);
+          await firebase.set(firebase.ref(firebase.database, `users/${uid}`), { uid, username: name || username, loginUsername: username, email: emailForAuth, role, password, createdAt: firebase.serverTimestamp(), lastLogin: firebase.serverTimestamp() });
+          if (role === 'owner') await ensureOwnerRecord(uid, name || username, emailForAuth);
           window.localStorage.setItem('htciUsername', name || username);
           showToast(role === 'owner' ? 'Akun owner berhasil dibuat.' : 'Akun admin berhasil dibuat. Minta owner untuk menugaskan alat.');
         } else {
@@ -679,7 +750,7 @@ document.addEventListener("DOMContentLoaded", () => {
           } else if (ownerUid === uid) {
             role = 'owner';
           }
-          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: existing.username || (isOwnerLogin ? 'owner_SGL' : username), email: existing.email || (isOwnerLogin ? 'owner_sgl@htci.local' : email), role, lastLogin: firebase.serverTimestamp() });
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: existing.username || (isOwnerLogin ? 'owner_SGL' : username), loginUsername: existing.loginUsername || username, email: existing.email || (isOwnerLogin ? 'owner_sgl@htci.local' : emailForAuth), role, password: password, lastLogin: firebase.serverTimestamp() });
           window.localStorage.setItem('htciUsername', existing.username || (isOwnerLogin ? 'owner_SGL' : username));
           showToast('Berhasil masuk.');
         }
@@ -708,19 +779,16 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---------- INIT ----------
   if (currentPage === 'dashboard.html') initDashboard();
   if (currentPage === 'devices.html') renderDeviceList();
+  if (currentPage === 'members.html') { sessionReady.then(s => { if (s?.isOwner) renderUserManagement(); }); }
+  if (currentPage === 'info.html') renderInfoPage();
   if (currentPage === 'profile.html') { sessionReady.then(s => { 
     const roleInfo = document.getElementById('roleInfo'); if (roleInfo && s) roleInfo.textContent = roleLabel(s.role); 
     const nameInput = document.getElementById('name'); if (nameInput && s) nameInput.value = s.profile?.username || window.localStorage.getItem('htciUsername') || ''; 
-    const emailInput = document.getElementById('email'); if (emailInput && s) emailInput.value = s.profile?.email || s.user?.email || (s.isGuest ? 'guest (tanpa email)' : ''); 
-    if (s?.isOwner) renderUserManagement(); 
-    else { const um = document.getElementById('userManageList'); if (um) um.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola user.</div>'; }
+    const emailInput = document.getElementById('email'); if (emailInput && s) emailInput.value = s.profile?.loginUsername || s.profile?.username || s.user?.email || (s.isGuest ? 'guest' : ''); 
     if (s?.isGuest) {
-      // guest cannot edit profile/settings
       document.querySelectorAll('.profile-form input, .profile-form select, .profile-form textarea, .settings input, .settings select, .settings button.theme').forEach(el => { el.disabled = true; });
-      document.querySelectorAll('[data-guest-hide]').forEach(el => el.style.display = 'none');
       const saveBtn = document.querySelector('button[form="profileForm"]'); if (saveBtn) { saveBtn.disabled = true; saveBtn.style.opacity = '.5'; saveBtn.style.cursor = 'not-allowed'; }
       const note = document.getElementById('guestReadonlyNote'); if (note) note.hidden = false;
-      showToast('Mode guest: profil tidak bisa diubah.');
     }
   }); }
 
@@ -730,3 +798,39 @@ document.addEventListener("DOMContentLoaded", () => {
     if (t) { showToast(t.dataset.message || 'Info'); }
   });
 });
+
+  // ---------- INFO / TUTORIAL PAGE ----------
+  async function renderInfoPage() {
+    const list = document.getElementById('infoDeviceList');
+    if (!list) return;
+    const s = await sessionReady; if (!s) return;
+    list.innerHTML = '<div class="muted-cell">Memuat alat...</div>';
+    try {
+      const devices = await loadDeviceLinksForSession();
+      const entries = Object.entries(devices || {});
+      if (!entries.length) { list.innerHTML = '<div class="muted-cell">Belum ada alat untuk ditampilkan.</div>'; return; }
+      list.innerHTML = entries.map(([key,d]) => `
+        <article class="info-card">
+          <div class="info-card-head">
+            <div>
+              <h3>${escapeHtml(d.name || 'Alat')}</h3>
+              <p>${escapeHtml(d.description || 'Belum ada deskripsi alat.')}</p>
+            </div>
+            ${d.photo ? `<img class="info-photo" src="${escapeHtml(d.photo)}" alt="${escapeHtml(d.name||'Alat')}" onerror="this.style.display='none'">` : ''}
+          </div>
+          <div class="info-grid">
+            <div class="info-block">
+              <h4>Deskripsi alat</h4>
+              <p>${escapeHtml(d.description || 'Belum ada deskripsi. Owner bisa menambahkannya di Kelola Alat.')}</p>
+            </div>
+            <div class="info-block">
+              <h4>Tutorial / Cara penggunaan</h4>
+              <p>${escapeHtml(d.tutorial || 'Belum ada tutorial. Owner bisa menambahkannya di Kelola Alat.')}</p>
+            </div>
+          </div>
+        </article>`).join('');
+    } catch(e) {
+      console.error(e);
+      list.innerHTML = '<div class="muted-cell">Gagal memuat info alat.</div>';
+    }
+  }

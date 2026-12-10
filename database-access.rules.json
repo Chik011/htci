@@ -13,12 +13,12 @@
       ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
       "$uid": {
         ".read": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner') || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && auth.uid === $uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner')",
         "username": { ".validate": "newData.isString()" },
         "uid": { ".validate": "newData.val() === $uid" },
         "role": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner'",
-          ".validate": "newData.val() === 'owner' || newData.val() === 'admin' || newData.val() === 'user'"
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() === 'owner') || (auth != null && auth.uid === $uid && newData.val() != 'owner') || (auth != null && auth.uid === $uid && !data.exists() && !root.child('config/ownerUid').exists() && newData.val() == 'owner')",
+          ".validate": "newData.val() === 'owner' || newData.val() === 'admin' || newData.val() === 'user' || newData.val() === 'guest'"
         },
         "lastLogin": { ".write": "auth != null && auth.uid === $uid" },
         "email": { ".validate": "newData.isString()" },
