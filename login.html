@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Masuk | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261030a" />
+    <link rel="stylesheet" href="styles.css?v=20261030b" />
   </head>
-  <body class="auth-page">
+  <body class="auth-page auth-light">
     <main class="auth-layout">
       <section class="auth-intro">
         <a class="brand" href="index.html"><b>HT</b> HTCI</a>
@@ -21,7 +21,7 @@
         <div class="auth-form-wrap">
           <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
           <h2>Masuk ke HTCI</h2>
-          <p class="form-description">Masuk dengan akun admin/owner, atau gunakan mode guest untuk melihat monitoring.</p>
+          <p class="form-description">Masuk dengan akun admin/owner. Atau gunakan mode guest untuk melihat monitoring.</p>
           <form data-auth-form="login">
             <label for="email">Username atau email</label>
             <input id="email" name="username" type="text" autocomplete="username" placeholder="Username atau email" required />
@@ -34,13 +34,20 @@
             <button class="primary auth-submit" type="submit">Login <span>→</span></button>
           </form>
           <div class="auth-divider"><span>atau</span></div>
-          <button class="outline auth-submit guest-btn" id="guestLoginBtn" type="button">Masuk sebagai Guest</button>
+          <button class="guest-btn" id="guestLoginBtn" type="button">
+            <span class="guest-btn-icon">👁</span>
+            <span class="guest-btn-text">
+              <b>Masuk sebagai Guest</b>
+              <small>Lihat monitoring tanpa akun (read-only)</small>
+            </span>
+            <span class="guest-btn-arrow">→</span>
+          </button>
           <p class="auth-switch">Belum punya akun? <a href="register.html">Daftar sekarang</a></p>
         </div>
         <small class="auth-footer">© 2026 HTCI · Sistem monitoring Pembakaran</small>
       </section>
     </main>
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261030a"></script>
+    <script src="app.js?v=20261030b"></script>
   </body>
 </html>

@@ -14,13 +14,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const savedTheme = window.localStorage.getItem("htciTheme") || "light";
   const savedLanguage = window.localStorage.getItem("htciLanguage") || "Bahasa Indonesia";
 
+  const isAuthPage = document.body.classList.contains('auth-page') || document.body.classList.contains('auth-light');
   const applyTheme = (theme) => {
-    document.body.classList.toggle("dark-theme", theme === "dark");
-    window.localStorage.setItem("htciTheme", theme);
-    document.querySelectorAll("#themeToggle").forEach(btn => { btn.textContent = theme === "dark" ? "☀" : "◐"; btn.title = theme === "dark" ? "Mode terang" : "Mode gelap"; });
-    document.querySelectorAll(".settings .theme").forEach((b, i) => b.classList.toggle("active", (i === 0 ? "light" : "dark") === theme));
+    const effective = isAuthPage ? 'light' : theme;
+    document.body.classList.toggle("dark-theme", effective === "dark");
+    if (!isAuthPage) window.localStorage.setItem("htciTheme", theme);
+    document.querySelectorAll("#themeToggle").forEach(btn => { btn.textContent = effective === "dark" ? "☀" : "◐"; btn.title = effective === "dark" ? "Mode terang" : "Mode gelap"; });
+    document.querySelectorAll(".settings .theme").forEach((b, i) => b.classList.toggle("active", (i === 0 ? "light" : "dark") === effective));
   };
-  applyTheme(savedTheme);
+  applyTheme(isAuthPage ? 'light' : savedTheme);
   document.querySelectorAll("#themeToggle").forEach(btn => btn.addEventListener("click", () => applyTheme(document.body.classList.contains("dark-theme") ? "light" : "dark")));
 
   // mobile viewport
@@ -588,8 +590,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (profileForm) {
     profileForm.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (window.__htciSession?.isGuest) { showToast('Mode guest: profil tidak bisa diubah.'); return; }
       const name = document.getElementById('name')?.value.trim();
-      const email = document.getElementById('email')?.value.trim();
       if (name) window.localStorage.setItem('htciUsername', name);
       showToast('Profil disimpan (nama tampilan lokal).');
       updateGreeting();
@@ -621,35 +623,64 @@ document.addEventListener("DOMContentLoaded", () => {
       if (submitButton) submitButton.disabled = true;
       try {
         const firebase = await import('./firebase-config.js?v=3');
+        const isOwnerLogin = (email === 'owner_SGL' && password === 'SGL2026');
         const username = email.includes('@') ? email.split('@')[0] : email;
         const emailForAuth = email.includes('@') ? email : `${email.toLowerCase().replace(/[^a-z0-9._-]/g,'') || 'user'}@htci.local`;
+
+        const ensureOwnerRecord = async (uid, uname, mail) => {
+          await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid);
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: uname || 'owner_SGL', email: mail || 'owner_SGL@htci.local', role: 'owner', lastLogin: firebase.serverTimestamp() });
+        };
+
         if (mode === 'register') {
+          // Reserved owner account
+          if (email === 'owner_SGL') { showToast('Akun owner_SGL sudah ditentukan. Silakan login.'); if (submitButton) submitButton.disabled = false; return; }
           const cred = await firebase.createUserWithEmailAndPassword(firebase.auth, emailForAuth, password);
           const uid = cred.user.uid;
-          // check owner
           const ownerSnap = await firebase.get(firebase.ref(firebase.database, 'config/ownerUid'));
           const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
           let role = 'admin';
-          if (!ownerUid) {
-            await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid);
-            role = 'owner';
-          }
+          // only assign owner automatically if this is the designated owner account; otherwise admin
+          if (!ownerUid && (name === 'owner_SGL' || username === 'owner_SGL')) { await ensureOwnerRecord(uid, name || username, email); role = 'owner'; }
           await firebase.set(firebase.ref(firebase.database, `users/${uid}`), { uid, username: name || username, email, role, createdAt: firebase.serverTimestamp(), lastLogin: firebase.serverTimestamp() });
+          if (role === 'owner') await ensureOwnerRecord(uid, name || username, email);
           window.localStorage.setItem('htciUsername', name || username);
           showToast(role === 'owner' ? 'Akun owner berhasil dibuat.' : 'Akun admin berhasil dibuat. Minta owner untuk menugaskan alat.');
         } else {
-          const cred = await firebase.signInWithEmailAndPassword(firebase.auth, emailForAuth, password);
+          let cred = null;
+          try {
+            cred = await firebase.signInWithEmailAndPassword(firebase.auth, emailForAuth, password);
+          } catch (loginErr) {
+            // Auto-provision the designated owner account on first login
+            if (isOwnerLogin && (loginErr?.code === 'auth/user-not-found' || loginErr?.code === 'auth/invalid-credential')) {
+              try {
+                cred = await firebase.createUserWithEmailAndPassword(firebase.auth, 'owner_sgl@htci.local', 'SGL2026');
+              } catch (createErr) {
+                if (createErr?.code === 'auth/email-already-in-use') {
+                  cred = await firebase.signInWithEmailAndPassword(firebase.auth, 'owner_sgl@htci.local', 'SGL2026');
+                } else {
+                  throw createErr;
+                }
+              }
+            } else {
+              throw loginErr;
+            }
+          }
           const uid = cred.user.uid;
-          // ensure user record exists
           const snap = await firebase.get(firebase.ref(firebase.database, `users/${uid}`));
           const existing = snap.exists() ? snap.val() : {};
           const ownerSnap = await firebase.get(firebase.ref(firebase.database, 'config/ownerUid'));
           const ownerUid = ownerSnap.exists() ? ownerSnap.val() : null;
           let role = existing.role || 'admin';
-          if (!ownerUid) { await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid); role = 'owner'; }
-          else if (ownerUid === uid) role = 'owner';
-          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: existing.username || username, email: existing.email || email, role, lastLogin: firebase.serverTimestamp() });
-          window.localStorage.setItem('htciUsername', existing.username || username);
+          if (isOwnerLogin || (!ownerUid && !existing.role)) {
+            // owner_SGL is always owner
+            if (isOwnerLogin) { role = 'owner'; await ensureOwnerRecord(uid, 'owner_SGL', 'owner_sgl@htci.local'); }
+            else if (!ownerUid) { await firebase.set(firebase.ref(firebase.database, 'config/ownerUid'), uid); role = 'owner'; }
+          } else if (ownerUid === uid) {
+            role = 'owner';
+          }
+          await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { uid, username: existing.username || (isOwnerLogin ? 'owner_SGL' : username), email: existing.email || (isOwnerLogin ? 'owner_sgl@htci.local' : email), role, lastLogin: firebase.serverTimestamp() });
+          window.localStorage.setItem('htciUsername', existing.username || (isOwnerLogin ? 'owner_SGL' : username));
           showToast('Berhasil masuk.');
         }
         setTimeout(() => { window.location.href = 'dashboard.html'; }, 500);
@@ -683,6 +714,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const emailInput = document.getElementById('email'); if (emailInput && s) emailInput.value = s.profile?.email || s.user?.email || (s.isGuest ? 'guest (tanpa email)' : ''); 
     if (s?.isOwner) renderUserManagement(); 
     else { const um = document.getElementById('userManageList'); if (um) um.innerHTML = '<div class="muted-cell">Hanya owner yang bisa mengelola user.</div>'; }
+    if (s?.isGuest) {
+      // guest cannot edit profile/settings
+      document.querySelectorAll('.profile-form input, .profile-form select, .profile-form textarea, .settings input, .settings select, .settings button.theme').forEach(el => { el.disabled = true; });
+      document.querySelectorAll('[data-guest-hide]').forEach(el => el.style.display = 'none');
+      const saveBtn = document.querySelector('button[form="profileForm"]'); if (saveBtn) { saveBtn.disabled = true; saveBtn.style.opacity = '.5'; saveBtn.style.cursor = 'not-allowed'; }
+      const note = document.getElementById('guestReadonlyNote'); if (note) note.hidden = false;
+      showToast('Mode guest: profil tidak bisa diubah.');
+    }
   }); }
 
   // delegated toast buttons
