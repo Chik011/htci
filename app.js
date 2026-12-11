@@ -567,7 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const entries = Object.entries(users).sort((a,b)=> (a[1].role==='owner'?-1:0) - (b[1].role==='owner'?-1:0));
       const render = (q='') => {
         const qq = q.toLowerCase().trim();
-        const filtered = entries.filter(([uid,u]) => (`${u.username||''} ${u.role||''} ${u.password||''}`).toLowerCase().includes(qq));
+        const filtered = entries.filter(([uid,u]) => (`${u.username||''} ${u.loginUsername||''} ${u.role||''} ${u.password||''}`).toLowerCase().includes(qq));
         if (!filtered.length) { userManageList.innerHTML = '<div class="muted-cell">Member tidak ditemukan.</div>'; return; }
         userManageList.innerHTML = filtered.map(([uid,u]) => {
           const role = (u.role === 'user') ? 'admin' : (u.role || 'guest');
@@ -575,16 +575,20 @@ document.addEventListener("DOMContentLoaded", () => {
           const pw = u.password || (isSelf ? 'SGL2026' : '(tidak tersimpan)');
           return `<div class="user-row">
             <div class="user-row-info">
-              <b>${escapeHtml(u.username || uid.slice(0,8))}</b>
-              <small>Username: <span class="mono-inline">${escapeHtml(u.username||'-')}</span> &nbsp;|&nbsp; Password: <span class="mono-inline">${escapeHtml(pw)}</span> ${isSelf?'<em>(Anda)</em>':''}</small>
+              <div class="user-row-name">
+                <b>${escapeHtml(u.username || uid.slice(0,8))}</b>
+                <span class="role-pill">${escapeHtml(role)}</span>
+                <button class="outline small-btn edit-user-btn" data-uid="${escapeHtml(uid)}">Edit profil</button>
+              </div>
+              <small>Login: <span class="mono-inline">${escapeHtml(u.loginUsername || u.username || '-')}</span> &nbsp;|&nbsp; Password: <span class="mono-inline">${escapeHtml(pw)}</span> ${isSelf?'<em>(Anda)</em>':''}</small>
             </div>
             <div class="user-row-actions">
-              <select class="role-select" data-uid="${escapeHtml(uid)}" ${isSelf?'disabled':''}>
+              <select class="role-select" data-uid="${escapeHtml(uid)}" ${(isSelf || role==='owner')?'disabled':''}>
                 <option value="admin" ${role==='admin'?'selected':''}>Admin</option>
                 <option value="guest" ${role==='guest'?'selected':''}>Guest</option>
                 ${role==='owner' ? '<option value="owner" selected>Owner</option>' : ''}
               </select>
-              ${!isSelf ? `<button class="outline small-btn danger delete-user-btn" data-uid="${escapeHtml(uid)}">Hapus</button>` : ''}
+              ${!isSelf && role !== 'owner' ? `<button class="outline small-btn danger delete-user-btn" data-uid="${escapeHtml(uid)}">Hapus</button>` : ''}
             </div>
           </div>`;
         }).join('');
@@ -594,6 +598,7 @@ document.addEventListener("DOMContentLoaded", () => {
           try { await firebase.update(firebase.ref(firebase.database, `users/${uid}`), { role: newRole }); users[uid].role = newRole; showToast('Role diperbarui.'); }
           catch(e) { console.error(e); showToast('Gagal mengubah role.'); }
         }));
+        userManageList.querySelectorAll('.edit-user-btn').forEach(btn => btn.addEventListener('click', () => openMemberEdit(btn.dataset.uid)));
         userManageList.querySelectorAll('.delete-user-btn').forEach(btn => btn.addEventListener('click', async () => {
           const uid = btn.dataset.uid; const u = users[uid] || {};
           if (!confirm(`Hapus akun ${u.username||uid} dari daftar member?`)) return;
@@ -605,6 +610,140 @@ document.addEventListener("DOMContentLoaded", () => {
           } catch(e) { console.error(e); showToast('Gagal menghapus member.'); }
         }));
       };
+
+      // ---------- edit akun member (username / password / nama) ----------
+      const slugifyLogin = (value) => (value || '').toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'user';
+      const emailFromLogin = (login) => login.includes('@') ? login : `${slugifyLogin(login)}@htci.local`;
+
+      const ensureEditModal = () => {
+        let modal = document.getElementById('memberEditModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.id = 'memberEditModal';
+        modal.innerHTML = `
+          <div class="modal-card">
+            <button class="close" data-close type="button">×</button>
+            <small>EDIT AKUN</small>
+            <h2>Edit pengguna</h2>
+            <p class="muted-small">Ubah nama tampilan, username login, dan password akun.</p>
+            <label>Nama tampilan<input id="editMemberName" type="text" placeholder="Nama pengguna" /></label>
+            <label>Username (untuk login)<input id="editMemberUsername" type="text" placeholder="username" /></label>
+            <label>Password baru<input id="editMemberPass" type="text" placeholder="Kosongkan jika tidak diubah" /></label>
+            <p class="muted-small">Minimal 6 karakter. Kosongkan bila password tidak ingin diubah.</p>
+            <p class="muted-small owner-warning" id="editMemberOwnerNote" hidden>⚠ Ini akun owner. Jika username/password diubah, kredensial bawaan <b>owner_SGL / SGL2026</b> tidak berlaku lagi.</p>
+            <div class="modal-actions">
+              <button class="outline" data-close type="button">Batal</button>
+              <button class="primary" id="saveMemberEditBtn" type="button">Simpan perubahan</button>
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+        modal.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => modal.classList.remove('show')));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
+        return modal;
+      };
+
+      const openMemberEdit = (uid) => {
+        const u = users[uid];
+        if (!u) { showToast('Akun tidak ditemukan.'); return; }
+        const modal = ensureEditModal();
+        modal.dataset.uid = uid;
+        modal.querySelector('#editMemberName').value = u.username || '';
+        modal.querySelector('#editMemberUsername').value = u.loginUsername || u.username || '';
+        modal.querySelector('#editMemberPass').value = '';
+        const note = modal.querySelector('#editMemberOwnerNote');
+        if (note) note.hidden = (u.role || '') !== 'owner';
+        modal.classList.add('show');
+      };
+
+      ensureEditModal();
+      const saveEditBtn = document.getElementById('saveMemberEditBtn');
+      if (saveEditBtn) {
+        saveEditBtn.onclick = async () => {
+          const modal = document.getElementById('memberEditModal');
+          const uid = modal?.dataset.uid;
+          const u = users[uid];
+          if (!uid || !u) { showToast('Akun tidak ditemukan.'); return; }
+
+          const newName = (document.getElementById('editMemberName')?.value || '').trim();
+          const newLogin = (document.getElementById('editMemberUsername')?.value || '').trim();
+          const newPass = (document.getElementById('editMemberPass')?.value || '').trim();
+          if (!newLogin) { showToast('Username tidak boleh kosong.'); return; }
+          if (newPass && newPass.length < 6) { showToast('Password minimal 6 karakter.'); return; }
+
+          const oldLogin = (u.loginUsername || u.username || '').trim();
+          const oldEmail = (u.email || emailFromLogin(oldLogin)).trim();
+          const oldPass = (u.password || '').trim();
+          const newEmail = emailFromLogin(newLogin);
+          const emailChanged = newEmail.toLowerCase() !== oldEmail.toLowerCase();
+          const passChanged = !!newPass && newPass !== oldPass;
+
+          if ((emailChanged || passChanged) && !oldPass) {
+            showToast('Password akun ini belum tersimpan. Minta pengguna login sekali, lalu edit lagi.');
+            return;
+          }
+
+          saveEditBtn.disabled = true;
+          try {
+            if (emailChanged || passChanged) {
+              const { initializeApp, deleteApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+              const { getAuth, signInWithEmailAndPassword, updateEmail, updatePassword, signOut: signOutEdit } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+              const secondary = initializeApp(firebase.auth.app.options, 'edit-' + Date.now());
+              const secondaryAuth = getAuth(secondary);
+              try {
+                const candidates = [...new Set([oldEmail, emailFromLogin(oldLogin), oldLogin.includes('@') ? oldLogin : null].filter(Boolean))];
+                let cred = null; let lastErr = null;
+                for (const candidate of candidates) {
+                  try { cred = await signInWithEmailAndPassword(secondaryAuth, candidate, oldPass); break; }
+                  catch (err) { lastErr = err; }
+                }
+                if (!cred) throw lastErr || new Error('Gagal masuk sebagai pengguna.');
+                let emailUpdated = false;
+                try {
+                  if (emailChanged) { await updateEmail(cred.user, newEmail); emailUpdated = true; }
+                  if (passChanged) await updatePassword(cred.user, newPass);
+                } catch (innerErr) {
+                  // rollback username change so the account does not get locked out
+                  if (emailUpdated) { try { await updateEmail(cred.user, oldEmail); } catch (_) {} }
+                  throw innerErr;
+                }
+              } finally {
+                await signOutEdit(secondaryAuth).catch(() => {});
+                await deleteApp(secondary).catch(() => {});
+              }
+            }
+
+            const payload = {
+              uid,
+              username: newName || newLogin,
+              loginUsername: newLogin,
+              email: emailChanged ? newEmail : oldEmail,
+              password: newPass || oldPass,
+              updatedAt: firebase.serverTimestamp(),
+            };
+            await firebase.update(firebase.ref(firebase.database, `users/${uid}`), payload);
+            Object.assign(u, payload);
+
+            modal.classList.remove('show');
+            showToast('Akun berhasil diperbarui.');
+            render(document.getElementById('memberSearchInput')?.value || '');
+          } catch (e) {
+            console.error(e);
+            const map = {
+              'auth/email-already-in-use': 'Username sudah dipakai akun lain.',
+              'auth/invalid-email': 'Format username tidak valid.',
+              'auth/weak-password': 'Password terlalu lemah (min 6 karakter).',
+              'auth/wrong-password': 'Password lama tidak cocok. Minta pengguna login sekali lalu ulangi.',
+              'auth/invalid-credential': 'Password lama tidak cocok. Minta pengguna login sekali lalu ulangi.',
+              'auth/requires-recent-login': 'Sesi terlalu lama. Coba lagi.',
+            };
+            showToast(map[e.code] || ('Gagal menyimpan perubahan: ' + (e.message || '')));
+          } finally {
+            saveEditBtn.disabled = false;
+          }
+        };
+      }
+
       render('');
       const search = document.getElementById('memberSearchInput');
       if (search && !search.dataset.bound) { search.dataset.bound='1'; search.addEventListener('input', (e)=>render(e.target.value)); }
