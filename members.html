@@ -3,21 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kelola Member | HTCI</title>
+    <title>Kelola Pengguna | HTCI</title>
     <link rel="icon" type="image/png" href="img/sgllogo.png" />
-    <link rel="stylesheet" href="styles.css?v=20261030c" />
+    <link rel="stylesheet" href="styles.css?v=20261031a" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="dashboard.html"><b>TG</b> Thermo<span>Guard</span></a>
+        <a class="brand" href="dashboard.html"><img src="img/sgllogo.png" alt="HTCI" /><span>HTCI</span></a>
         <small class="workspace-label">WORKSPACE</small>
         <nav>
-          <a class="nav-item" href="dashboard.html">⌂ &nbsp; Beranda</a>
-          <a class="nav-item" href="devices.html" data-guest-hide-nav>▦ &nbsp; Kelola Alat <i id="navDeviceCount">0</i></a>
-          <a class="nav-item" href="info.html">ℹ &nbsp; Info & Tutorial</a>
-          <a class="nav-item active" href="members.html" data-owner-only>👥 &nbsp; Kelola Member</a>
-          <a class="nav-item" href="profile.html">◎ &nbsp; Profil</a>
+          <a class="nav-item" href="dashboard.html"><img class="nav-ico" src="img/icons/home.svg" alt="" /><span class="nav-label">Beranda</span></a>
+          <a class="nav-item" href="devices.html" data-guest-hide-nav><img class="nav-ico" src="img/icons/cpu.svg" alt="" /><span class="nav-label">Kelola Alat</span><i id="navDeviceCount">0</i></a>
+          <a class="nav-item" href="info.html"><img class="nav-ico" src="img/icons/info.svg" alt="" /><span class="nav-label">About</span></a>
+          <a class="nav-item active" href="members.html" data-owner-only><img class="nav-ico" src="img/icons/users.svg" alt="" /><span class="nav-label">Kelola Pengguna</span></a>
+          <a class="nav-item" href="profile.html"><img class="nav-ico" src="img/icons/profile.svg" alt="" /><span class="nav-label">Profil</span></a>
         </nav>
         <div class="sidebar-foot">
           <div class="help-card">
@@ -32,7 +32,7 @@
       </aside>
       <main class="main">
         <header>
-          <span>Workspace &nbsp;/&nbsp; <b>Kelola Member</b></span>
+          <span>Workspace &nbsp;/&nbsp; <b>Kelola Pengguna</b></span>
           <div class="header-right">
             <button class="icon-btn" id="themeToggle" title="Ganti tema">◐</button>
             <span class="live">● &nbsp;Data live &nbsp; <b>AR</b></span>
@@ -42,7 +42,7 @@
           <div class="heading row">
             <div>
               <small>OWNER</small>
-              <h1>Kelola member</h1>
+              <h1>Kelola pengguna</h1>
               <p>Tambah akun, cari member, atur role, dan lihat username/password member.</p>
             </div>
           </div>
@@ -84,6 +84,6 @@
       </main>
     </div>
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261030c"></script>
+    <script src="app.js?v=20261031a"></script>
   </body>
 </html>

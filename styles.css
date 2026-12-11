@@ -1239,19 +1239,6 @@ header b {
     width: calc(100% - 64px);
   }
 }
-.sidebar.collapsed .nav-item:before {
-  font-size: 18px;
-  line-height: 1;
-}
-.sidebar.collapsed .nav-item:nth-child(1):before {
-  content: "⌂";
-}
-.sidebar.collapsed .nav-item:nth-child(2):before {
-  content: "▦";
-}
-.sidebar.collapsed .nav-item:nth-child(3):before {
-  content: "◎";
-}
 .sidebar .help-card {
   background: rgba(8, 69, 54, 0.48);
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -1276,46 +1263,11 @@ header b {
   gap: 10px;
   min-height: 46px;
   text-decoration: none !important;
-  font-size: 0;
   letter-spacing: 0.1px;
   transition:
     background 0.2s,
     transform 0.2s,
     border-color 0.2s;
-}
-.sidebar .nav-item:before {
-  order: 1;
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 15px;
-  line-height: 1;
-}
-.sidebar .nav-item:after {
-  order: 2;
-  font-size: 13px;
-  font-weight: 700;
-}
-.sidebar .nav-item:nth-child(1):before {
-  content: "⌂";
-}
-.sidebar .nav-item:nth-child(2):before {
-  content: "▦";
-}
-.sidebar .nav-item:nth-child(3):before {
-  content: "◎";
-}
-.sidebar .nav-item:nth-child(1):after {
-  content: "Beranda";
-}
-.sidebar .nav-item:nth-child(2):after {
-  content: "Kelola Alat";
-}
-.sidebar .nav-item:nth-child(3):after {
-  content: "Profil";
 }
 .sidebar .nav-item:hover {
   transform: translateX(3px);
@@ -1329,15 +1281,9 @@ header b {
   margin-left: auto;
 }
 .sidebar.collapsed .nav-item {
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
   transform: none;
-}
-.sidebar.collapsed .nav-item:before {
-  font-size: 18px;
-}
-.sidebar.collapsed .nav-item:after {
-  display: none;
 }
 .dark-theme .settings select {
   background: #29453a;
@@ -2205,7 +2151,7 @@ body.dark-theme .app-shell .sidebar,
 }
 .sidebar .workspace-label{color:#b7dacb !important;}
 .sidebar .brand, .sidebar .brand span{color:#f4fcf9 !important;}
-.sidebar .nav-item{color:#d6ebe3 !important; background: transparent !important; border: 1px solid transparent !important;}
+.sidebar .nav-item{color:#e6f4ef !important; background: transparent !important; border: 1px solid transparent !important; display:flex; align-items:center; gap:8px; white-space:nowrap; font-size:14px !important;}
 .sidebar .nav-item i{background:rgba(255,255,255,.16) !important; color:#e9f7f2 !important;}
 .sidebar .nav-item:hover,
 .sidebar .nav-item.active{
@@ -2290,3 +2236,83 @@ body.dark-theme .info-block{background:#182522;}
 @media (max-width: 800px){ .info-grid{grid-template-columns:1fr;} .info-card-head{flex-direction:column;} .info-photo{max-width:100%;width:100%;} }
 .mono-inline{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(35,137,110,.08);padding:2px 6px;border-radius:6px;color:#1f5a49;}
 body.dark-theme .mono-inline{background:rgba(255,255,255,.08);color:#d7efe7;}
+/* nav icons (online svg) */
+.nav-ico{
+  width:18px;height:18px;flex:0 0 18px;display:inline-block;
+  filter: brightness(0) invert(1) opacity(.9);
+}
+.sidebar .nav-item:hover .nav-ico,
+.sidebar .nav-item.active .nav-ico{
+  filter: brightness(0) saturate(100%) invert(42%) sepia(31%) saturate(900%) hue-rotate(112deg) brightness(92%) contrast(92%);
+}
+/* ===== FINAL SIDEBAR / BRAND CLEANUP (no duplicate labels) ===== */
+.sidebar .nav-item{
+  font-size: 14px !important;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sidebar .nav-item::before,
+.sidebar .nav-item::after{
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+.sidebar .nav-item .nav-label{
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar .nav-item .nav-ico{
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.sidebar.collapsed .nav-item .nav-label{ display: none; }
+.sidebar.collapsed .nav-item{
+  font-size: 0 !important;
+  justify-content: center;
+  gap: 0;
+}
+.sidebar.collapsed .nav-item .nav-ico{ margin: 0 auto; }
+
+/* brand (logo image + name) */
+.brand{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  padding: 0 12px;
+  margin-bottom: 34px;
+  background: none;
+  border: 0;
+}
+.brand img{
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
+  background: transparent;
+}
+.brand span{
+  font: 700 20px "Space Grotesk", "DM Sans", sans-serif;
+  letter-spacing: .2px;
+}
+.sidebar .brand span{
+  color: #f4fcf9 !important;
+}
+.auth-intro .brand span,
+.auth-page .brand span{
+  color: var(--green) !important;
+}
+.brand b{ display: none !important; }
+.sidebar.collapsed .brand img{ width: 40px !important; height: 40px !important; }
+
+/* nav layout hardening */
+.sidebar nav{display:grid;gap:5px;}
+.sidebar .nav-item{overflow:hidden;text-overflow:ellipsis;}
+.sidebar .nav-item .nav-label{display:inline-block;line-height:1.2;}
+.sidebar .nav-item i{margin-left:auto;}

@@ -64,13 +64,6 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   updateWibClock(); setInterval(updateWibClock, 30000);
 
-  // brand normalize
-  document.querySelectorAll(".brand").forEach((brand) => {
-    brand.innerHTML = "";
-    const logo = document.createElement("img"); logo.src = "img/sgllogo.png"; logo.alt = "HTCI"; logo.style.width="52px"; logo.style.height="52px"; logo.style.objectFit="contain"; logo.style.display="block";
-    const t = document.createElement("span"); t.textContent = "HTCI"; brand.appendChild(logo); brand.appendChild(t);
-  });
-
   // sidebar toggle / mobile
   document.querySelectorAll(".sidebar").forEach((sidebar) => {
     const workspaceLabel = sidebar.querySelector(".workspace-label");
