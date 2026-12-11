@@ -2335,3 +2335,20 @@ body.dark-theme .mono-inline{background:rgba(255,255,255,.08);color:#d7efe7;}
 .owner-warning{color:#b26a12 !important;background:rgba(230,160,40,.10);border:1px solid rgba(230,160,40,.35);border-radius:8px;padding:8px 10px !important;}
 body.dark-theme .owner-warning{color:#f0c375 !important;background:rgba(230,160,40,.12);}
 .user-row-info{flex:1 1 auto;min-width:0;}
+
+/* edit profil button sits beside the role select */
+.user-row-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.user-row-actions .edit-user-btn{white-space:nowrap;}
+.user-row-actions .edit-user-btn{
+  border:1px solid #23896e !important;
+  background:#eaf8f1 !important;
+  color:#177257 !important;
+  border-radius:8px;
+  padding:8px 12px;
+}
+.user-row-actions .edit-user-btn:hover{background:#d9f2e6 !important;}
+body.dark-theme .user-row-actions .edit-user-btn{
+  background:rgba(35,137,110,.16) !important;
+  color:#a9ecd2 !important;
+  border-color:#2f8b70 !important;
+}

@@ -578,11 +578,11 @@ document.addEventListener("DOMContentLoaded", () => {
               <div class="user-row-name">
                 <b>${escapeHtml(u.username || uid.slice(0,8))}</b>
                 <span class="role-pill">${escapeHtml(role)}</span>
-                <button class="outline small-btn edit-user-btn" data-uid="${escapeHtml(uid)}">Edit profil</button>
               </div>
               <small>Login: <span class="mono-inline">${escapeHtml(u.loginUsername || u.username || '-')}</span> &nbsp;|&nbsp; Password: <span class="mono-inline">${escapeHtml(pw)}</span> ${isSelf?'<em>(Anda)</em>':''}</small>
             </div>
             <div class="user-row-actions">
+              <button class="outline small-btn edit-user-btn" data-uid="${escapeHtml(uid)}">Edit profil</button>
               <select class="role-select" data-uid="${escapeHtml(uid)}" ${(isSelf || role==='owner')?'disabled':''}>
                 <option value="admin" ${role==='admin'?'selected':''}>Admin</option>
                 <option value="guest" ${role==='guest'?'selected':''}>Guest</option>
